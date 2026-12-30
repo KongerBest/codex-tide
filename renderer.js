@@ -139,7 +139,7 @@ html.cgl-liquid .app-shell-left-panel .sidebar-item:is(:hover,[aria-current=page
  background-color:var(--tide-hover)!important;
 }
 html.cgl-liquid :is([role=dialog],[role=alertdialog]) :is(input:not([type]),input[type=search],input[type=text],textarea){
- background-color:#08152a66;border-color:var(--tide-line);caret-color:#a7e6ff;
+ background-color:var(--tide-field);border-color:var(--tide-line);caret-color:rgb(var(--tide-bright,167,230,255));
 }
 html.cgl-liquid :is([role=dialog],[role=menu],[role=listbox],.app-shell-left-panel,.messages-scroll,.thread-scroll-container){scrollbar-color:#a9c8e350 transparent}
 html.cgl-liquid .app-shell-left-panel [class*="face-"].rounded-full,
@@ -231,7 +231,7 @@ html.cgl-liquid .command-menu-dialog :is([cmdk-root],[data-cmdk-root]) {
  background:transparent!important;border-color:var(--tide-line)!important;box-shadow:none!important;backdrop-filter:none!important;
 }
 html.cgl-liquid .command-menu-dialog [role=option][aria-selected=true]{background-color:var(--tide-hover)!important}
-html.cgl-liquid .command-menu-dialog [role=option]:focus-visible{outline:2px solid #96cff3;outline-offset:-2px}
+html.cgl-liquid .command-menu-dialog [role=option]:focus-visible{outline:2px solid rgb(var(--tide-bright,150,207,243));outline-offset:-2px}
 html.cgl-liquid :is(.bg-surface,.bg-surface-secondary).select-none:has([data-settings-panel],[data-settings-nav-scroll-container]){
  background:linear-gradient(130deg,#152b43cb,#192640bd)!important;
 }
@@ -245,7 +245,63 @@ html.cgl-liquid main [class~="group/summary-panel"].bg-surface-elevated-secondar
  --color-text-secondary:#c2d4e6;--color-surface:#1b2c43;
 }
 html.cgl-liquid main [class*="controlSurface-"][class*="--color-background-viewer-control"] {
- --color-background-viewer-control:rgba(24,43,67,.94)!important;
+ --color-background-viewer-control:rgba(var(--tide-panel,24,43,67),.85)!important;
+}
+`;
+  style.textContent += `
+/* Shared tint for the search dialog, composer action picker and new-tab launcher. */
+html.cgl-liquid {
+ --tide-field:rgba(var(--tide-bright,190,205,225),.105);
+ --tide-pressed:rgba(var(--tide-bright,190,205,225),.21);
+ --tide-surface-line:rgba(var(--tide-bright,190,205,225),.22);
+ --tide-sheet:linear-gradient(135deg,rgba(var(--tide-bright,190,205,225),.065),transparent 62%),rgba(var(--tide-panel,16,29,50),.78);
+}
+html.cgl-liquid :is(.command-menu-dialog[role=dialog],
+ .bg-surface-elevated-secondary:is([class*="--radius-suggestion-menu"],:has(>[data-mention-list-scroll-area])),
+ [class*="--app-shell-panel-background"]:has(.px-panel.bg-surface)) {
+ background:var(--tide-sheet)!important;
+ backdrop-filter:var(--tide-frost)!important;
+ border-color:var(--tide-surface-line)!important;
+ --color-text: #f2f4f7;
+ --color-text-secondary:rgb(var(--tide-bright,190,205,225));
+ --color-text-tertiary:rgba(245,248,255,.68);
+ --color-secondary-ghost-hover:var(--tide-hover);
+ --color-border:var(--tide-surface-line);
+ --color-surface-elevated-secondary:rgb(var(--tide-panel,16,29,50));
+ --suggestion-menu-header-background:rgba(var(--tide-panel,16,29,50),.92);
+ color:#f2f4f7;
+}
+html.cgl-liquid .command-menu-dialog .unified-search-surface input[role=combobox],
+html.cgl-liquid .command-menu-dialog input[cmdk-input],
+html.cgl-liquid .command-menu-dialog input[data-cmdk-input] {
+ background:transparent!important;caret-color:rgb(var(--tide-bright,190,205,225));
+ color:#f2f4f7!important;box-shadow:none!important;
+}
+html.cgl-liquid .command-menu-dialog .unified-search-surface input::placeholder,
+html.cgl-liquid .px-panel input[role=combobox]::placeholder {color:rgb(var(--tide-bright,190,205,225))!important}
+html.cgl-liquid .bg-surface-elevated-secondary [data-mention-list-scroll-area]{
+ background:transparent!important;scrollbar-color:var(--tide-surface-line) transparent
+}
+html.cgl-liquid [data-mention-list-scroll-area] .sticky[class*="--suggestion-menu-header-background"]{
+ background:var(--suggestion-menu-header-background)!important;color:rgb(var(--tide-bright,190,205,225));backdrop-filter:var(--tide-frost)
+}
+html.cgl-liquid [data-mention-list-scroll-area] button:is(:hover,:focus-visible,[data-highlighted],[aria-selected=true]):not(:disabled),
+html.cgl-liquid .command-menu-dialog :is([role=tab],[role=option])[aria-selected=true]{background-color:var(--tide-pressed)!important}
+html.cgl-liquid .px-panel [class*="controlSurface-"]:has(input[role=combobox]){
+ --color-background-viewer-control:var(--tide-field)!important;
+ background:var(--tide-field)!important;border-color:var(--tide-surface-line)!important;backdrop-filter:none!important;
+ box-shadow:inset 0 0 0 1px var(--tide-surface-line)!important
+}
+html.cgl-liquid .px-panel [class*="controlSurface-"]:focus-within{outline:1px solid rgb(var(--tide-bright));outline-offset:1px}
+html.cgl-liquid .px-panel .bg-secondary-soft.rounded-2xl,
+html.cgl-liquid aside.app-shell-left-panel .sidebar-item[aria-current=page],
+html.cgl-liquid [class~="group/tab"]:has(>[role=tab][aria-selected=true]){
+ background:var(--tide-field)!important;box-shadow:inset 0 0 0 1px var(--tide-surface-line)
+}
+html.cgl-liquid .px-panel .bg-secondary-soft.rounded-2xl:hover,
+html.cgl-liquid [class~="group/tab"]:hover{background:var(--tide-pressed)!important}
+@media(prefers-reduced-transparency:reduce){
+ html.cgl-liquid{--tide-sheet:rgb(var(--tide-panel,16,29,50))}
 }
 `;
   document.head.append(style);
@@ -673,7 +729,7 @@ html.cgl-liquid main [class*="controlSurface-"][class*="--color-background-viewe
   optics?.attach($("toggle"));
   window.__cglLiquidGlass = {
     design: "tide-1.1",
-    version: "1.1.0",
+    version: "1.1.1",
     dispose() {
       cacheVideoPoster();
       disposed = true;

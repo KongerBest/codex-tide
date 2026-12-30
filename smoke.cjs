@@ -21,12 +21,47 @@ const { chromium } = require("playwright"),
     assert.match(autoColor, /^#[0-9A-F]{6}$/);
     const bg = () =>
       page.locator(".composer-surface-chrome").evaluate((e) => getComputedStyle(e).backgroundColor);
+    await page.evaluate(() => {
+      const pane = document.createElement("main");
+      pane.id = "palette-test";
+      pane.hidden = true;
+      pane.innerHTML = `
+        <div class="command-menu-dialog" role="dialog"><div class="unified-search-surface" cmdk-root><input role="combobox"></div></div>
+        <div class="bg-surface-elevated-secondary"><div data-mention-list-scroll-area><div class="sticky x--suggestion-menu-header-background"></div></div></div>
+        <aside class="x--app-shell-panel-background"><div class="px-panel bg-surface">
+          <div class="controlSurface-test x--color-background-viewer-control"><input role="combobox"></div>
+          <button class="bg-secondary-soft rounded-2xl"></button>
+        </div></aside>
+        <div class="group/tab"><button role="tab" aria-selected="true"></button></div>`;
+      document.body.append(pane);
+    });
+    const checkTint = async () => {
+      const colors = await page.evaluate(() => {
+        const pane = document.querySelector("#palette-test");
+        const bg = (q) => getComputedStyle(pane.querySelector(q)).backgroundColor;
+        const root = getComputedStyle(document.documentElement);
+        return {
+          panel: root.getPropertyValue("--tide-panel").replaceAll(" ", ""),
+          bright: root.getPropertyValue("--tide-bright").replaceAll(" ", ""),
+          input: bg(".unified-search-surface input"),
+          surfaces: [".command-menu-dialog", ".bg-surface-elevated-secondary", ".sticky", "aside"].map(bg),
+          fields: [".controlSurface-test", ".rounded-2xl", '[class~="group/tab"]'].map(bg),
+        };
+      });
+      assert.equal(colors.input, "rgba(0, 0, 0, 0)");
+      for (const value of colors.surfaces) assert.ok(value.replaceAll(" ", "").startsWith("rgba(" + colors.panel + ","), value);
+      for (const value of colors.fields) assert.ok(value.replaceAll(" ", "").startsWith("rgba(" + colors.bright + ","), value);
+      return colors.panel;
+    };
+    const autoPanel = await checkTint();
     const beforeColor = await bg();
     await tone.selectOption("manual");
     await page.locator("#toneHex").fill("CC3355");
     await page.locator("#toneHex").press("Enter");
     assert.equal(await page.locator("#toneHex").inputValue(), "#CC3355");
     assert.notEqual(await bg(), beforeColor);
+    assert.notEqual(await checkTint(), autoPanel);
+    await page.locator("#palette-test").evaluate((el) => el.remove());
     await page.locator("#swatches button").nth(1).click();
     assert.equal(await page.locator("#toneHex").inputValue(), "#67C8A2");
     await page.reload();
@@ -101,7 +136,7 @@ const { chromium } = require("playwright"),
       assert.equal(filter, "none");
     }
     assert.ok(materials.glass.every((filter) => filter.includes("blur")));
-    assert.ok(materials.viewer.includes("24,43,67"));
+    assert.ok(materials.viewer.replaceAll(" ", "").includes(autoPanel));
 
     await page.setViewportSize({ width: 480, height: 720 });
     await page.waitForTimeout(300);
