@@ -17,6 +17,7 @@ let items = [],
   session,
   proc,
   owned = false,
+  muteRequested = false,
   playing = "",
   frameLimit = 60,
   until = 0,
@@ -111,7 +112,7 @@ export async function stopWall() {
     await control(["closeWallpaper", "-location", windowName]).catch(() => {});
   }
 }
-async function launch(item, rate) {
+async function launch(item, rate, muteAll) {
   frameLimit = rate;
   let input;
   if (item.type === "video")
@@ -129,6 +130,9 @@ async function launch(item, rate) {
   else {
     const { stdout } = await run("tasklist.exe", ["/FI", "IMAGENAME eq wallpaper64.exe", "/NH"], opts);
     if (!/wallpaper64\.exe/i.test(stdout)) throw Error("请启动 Wallpaper Engine");
+    // Wallpaper Engine scenes render audio outside the FFmpeg capture.
+    // Its mute command is global. Only send it with explicit opt-in.
+    if (muteAll) await control(["mute"]);
     owned = true;
     const reposition = run(
       "powershell.exe",
@@ -158,6 +162,7 @@ async function launch(item, rate) {
       "-borderless",
       "1",
     ]);
+    if (muteAll) await control(["mute"]);
     if (!(await reposition)) throw Error("Window unavailable");
     await delay(500);
     input = [
@@ -275,6 +280,15 @@ export async function wallpaper(s, q) {
   }
   const id = q.mode === "follow" ? await current() : q.id;
   const item = items.find((i) => i.id === id);
+  const muteAll = q.muteAll === true && item?.type !== "video";
+  if (owned && muteAll && !muteRequested) {
+    try {
+      await control(["mute"]);
+    } catch {
+      await stopWall();
+    }
+  }
+  muteRequested = muteAll;
   const rate = q.fps === 30 ? 30 : 60;
   if (q.mode === "off" || q.paused || !q.visible || !item || playing !== id || rate !== frameLimit) {
     if (proc || owned) await stopWall();
@@ -304,7 +318,7 @@ export async function wallpaper(s, q) {
     await send(s, "select", id, item.title, item.preview, "正在载入");
     try {
       reason = "";
-      await launch(item, rate);
+      await launch(item, rate, muteAll);
       s.failed = null;
     } catch (e) {
       await stopWall();

@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "codex-tide-glass-v1";
   const POSTER_KEY = KEY + "-video-poster";
-  if (window.__cglLiquidGlass?.version === "2.0.0") return;
+  if (window.__cglLiquidGlass?.version === "2.0.1") return;
   function videoFramePoster(source) {
     if (!source || source.readyState < 2 || !source.videoWidth) return "";
     try {
@@ -394,6 +394,57 @@ html.cgl-liquid [role=dialog] form:has(.divide-y.bg-primary-soft) button[type=su
  }
 }
 `;
+  style.textContent += `
+/* Inline page headers, launcher grids and workspace lists. */
+html.cgl-liquid [data-app-shell-inline-page-header] {
+ --color-surface:rgba(var(--tide-panel),.62);
+ --color-text-secondary:rgb(var(--tide-bright));
+ --color-text-tertiary:rgba(245,248,255,.74);
+ --color-secondary-soft:var(--tide-field);
+ --color-secondary-ghost-hover:var(--tide-hover);
+ --color-border:var(--tide-surface-line);
+ background-color:rgba(var(--tide-ink),.46)!important;
+}
+html.cgl-liquid [data-app-shell-inline-page-header] [data-sticky][data-expand-search]::before {
+ background:var(--tide-sheet)!important;
+ backdrop-filter:var(--tide-frost)!important;
+ box-shadow:inset 0 -1px var(--tide-surface-line);
+}
+html.cgl-liquid [data-app-shell-inline-page-header] [data-expand-search] .border:has(> input.bg-transparent) {
+ background:var(--tide-field)!important;border-color:var(--tide-surface-line)!important;
+}
+html.cgl-liquid [data-app-shell-inline-page-header] [data-expand-search] .border:focus-within {outline:1px solid rgb(var(--tide-bright))}
+html.cgl-liquid [data-app-shell-inline-page-header] [data-expand-search] :is([aria-selected=true],[aria-pressed=true],.bg-secondary-soft){background:var(--tide-pressed)!important}
+html.cgl-liquid [data-app-shell-inline-page-header] [data-expand-search] :is(button.bg-primary,button.bg-primary-solid,button.bg-token-button-primary,button[class*="bg-primary-default"]){
+ background:rgb(var(--tide-bright))!important;color:rgb(var(--tide-ink))!important
+}
+html.cgl-liquid [data-app-shell-inline-page-header] :is(.grid[class*="/page-grid:grid-cols-"] > *,ul.auto-rows-fr .border-dashed) {
+ background:rgba(var(--tide-panel),.71)!important;
+ border-radius:17px;box-shadow:inset 0 0 0 1px var(--tide-surface-line);
+}
+html.cgl-liquid [data-app-shell-inline-page-header] :is(.grid[class*="/page-grid:grid-cols-"] > *,ul.auto-rows-fr .border-dashed):is(:hover,:focus-within) {
+ background:rgba(var(--tide-bubble),.88)!important;
+}
+html.cgl-liquid [data-app-shell-inline-page-header] :is(.bg-surface,table,[role=grid],[class*="group-"][class*="--padding-row-cell-x"]) {
+ background-color:rgba(var(--tide-panel),.60)!important;
+}
+html.cgl-liquid [data-app-shell-inline-page-header] :is(.animate-pulse,.bg-surface-secondary){background-color:var(--tide-field)!important}
+html.cgl-liquid [data-composer-utility-rail][data-composer-rail-item] {
+ background:var(--tide-sheet)!important;backdrop-filter:var(--tide-frost)!important;
+ box-shadow:inset 0 1px var(--tide-surface-line)!important;
+}
+html.cgl-liquid [class*="HomeComposer-"][data-composer-layout] [data-composer-body] {
+ background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;
+}
+html.cgl-liquid [class*="HomeComposer-"][data-composer-layout][data-cgl-lens] {
+ backdrop-filter:blur(26px) saturate(125%)!important;
+ --color-text-tertiary:rgb(var(--tide-bright));
+}
+@media(prefers-reduced-transparency:reduce){
+ html.cgl-liquid [data-app-shell-inline-page-header]{background:rgb(var(--tide-ink))!important}
+ html.cgl-liquid [class*="HomeComposer-"][data-composer-layout][data-cgl-lens]{backdrop-filter:none!important;background:rgb(var(--tide-panel))!important}
+}
+`;
   document.head.append(style);
   const background = document.createElement("div");
   background.id = "cgl-liquid-background";
@@ -438,7 +489,14 @@ html.cgl-liquid [role=dialog] form:has(.divide-y.bg-primary-soft) button[type=su
   if (cachedPoster)
     background.style.background = `var(--cgl-menu-bg,#15191e) url("${cachedPoster}") center / cover no-repeat`;
   const video = document.createElement("video");
-  video.muted = true;
+  function silenceVideo() {
+    if (!video.defaultMuted) video.defaultMuted = true;
+    if (!video.muted) video.muted = true;
+    if (video.volume !== 0) video.volume = 0;
+  }
+  const audioEvents = ["loadstart", "play", "playing", "volumechange"];
+  silenceVideo();
+  for (const event of audioEvents) video.addEventListener(event, silenceVideo);
   video.loop = true;
   video.playsInline = true;
   video.preload = "auto";
@@ -995,7 +1053,7 @@ html.cgl-liquid [role=dialog] form:has(.divide-y.bg-primary-soft) button[type=su
   window.__cglLiquidGlass = {
     // Keep the session identifier recognized by an already-running 1.1 bridge.
     design: "tide-1.1",
-    version: "2.0.0",
+    version: "2.0.1",
     dispose() {
       cacheVideoPoster();
       disposed = true;
@@ -1009,6 +1067,7 @@ html.cgl-liquid [role=dialog] form:has(.divide-y.bg-primary-soft) button[type=su
       window.removeEventListener("pagehide", cacheVideoPoster);
       document.removeEventListener("visibilitychange", playback);
       video.pause();
+      for (const event of audioEvents) video.removeEventListener(event, silenceVideo);
       video.removeAttribute("src");
       video.load();
       optics?.dispose();
@@ -1177,7 +1236,7 @@ html.cgl-liquid [role=dialog] form:has(.divide-y.bg-primary-soft) button[type=su
 #wePause{padding:3px 8px;font-size:12px}
 #we .top{margin-bottom:8px;font-size:13px}
 #panel{scrollbar-width:thin;scrollbar-color:#61778f transparent}
-</style><div id="we"><div class="top"><b>Wallpaper Engine</b><button id="wePause">暂停</button></div><nav><button data-mode="follow">跟随桌面</button><button data-mode="pick">手动选择</button><button data-mode="off">原背景</button></nav><label class="row" for="wallRate">帧率上限<select id="wallRate"><option value="60">60 FPS</option><option value="30">30 FPS</option></select></label><div id="weNote" role="status"></div><div id="weGallery" hidden></div><label class="row" for="weBlur">壁纸柔化<output id="weBlurVal"></output></label><input id="weBlur" type="range" min="0" max="20"></div>`;
+</style><div id="we"><div class="top"><b>Wallpaper Engine</b><button id="wePause">暂停</button></div><nav><button data-mode="follow">跟随桌面</button><button data-mode="pick">手动选择</button><button data-mode="off">原背景</button></nav><label class="row" for="wallRate">帧率上限<select id="wallRate"><option value="60">60 FPS</option><option value="30">30 FPS</option></select></label><label class="row">启动场景时静音所有壁纸<input type="checkbox" id="weMute"></label><small class="hint">同时静音桌面壁纸。关闭此选项不会自动恢复声音。</small><div id="weNote" role="status"></div><div id="weGallery" hidden></div><label class="row" for="weBlur">壁纸柔化<output id="weBlurVal"></output></label><input id="weBlur" type="range" min="0" max="20"></div>`;
   el("wall").prepend(box);
   const key = "tide-we-v1";
   let state = { mode: "off", id: "", paused: false, blur: 2, fps: 60 },
@@ -1193,6 +1252,11 @@ html.cgl-liquid [role=dialog] form:has(.divide-y.bg-primary-soft) button[type=su
     try {
       localStorage.setItem(key, JSON.stringify(state));
     } catch {}
+  };
+  el("weMute").checked = state.muteAll === true;
+  el("weMute").onchange = () => {
+    state.muteAll = el("weMute").checked;
+    save();
   };
   el("wallRate").onchange = () => {
     state.fps = Number(el("wallRate").value);

@@ -9,6 +9,19 @@ const { chromium } = require("playwright"),
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(pathToFileURL(process.cwd() + "/preview.html").href);
     await page.waitForSelector("#cgl-liquid-style", { state: "attached", timeout: 4000 });
+    const backgroundVideo = page.locator("#cgl-liquid-background video");
+    await backgroundVideo.evaluate((video) => {
+      video.muted = false;
+      video.volume = 0.5;
+    });
+    await page.waitForFunction(
+      () => {
+        const v = document.querySelector("#cgl-liquid-background video");
+        return v.defaultMuted && v.muted && v.volume === 0;
+      },
+      null,
+      { timeout: 2000 },
+    );
     await page.waitForTimeout(650);
     if (process.argv.includes("--snapshot")) await page.screenshot({ path: "preview.png" });
     await page.mouse.move(1345, 803);
@@ -168,6 +181,36 @@ const { chromium } = require("playwright"),
     assert.equal(await page.locator("html").getAttribute("data-tide-motion"), null);
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.waitForTimeout(400);
+    const pages = await page.evaluate(() => {
+      const demo = document.createElement("main");
+      demo.innerHTML = `
+        <div data-app-shell-inline-page-header>
+          <div data-sticky data-expand-search><div class="border"><input class="bg-transparent"></div></div>
+          <div class="grid @min-[581px]/page-grid:grid-cols-2"><div id="plugin"></div></div>
+          <ul class="grid auto-rows-fr"><li><button class="border-dashed"></button></li></ul>
+          <div class="bg-surface"></div>
+        </div>
+        <div data-composer-rail-item data-composer-utility-rail></div>
+        <div class="HomeComposer-test" data-composer-layout>
+          <div data-composer-body style="background:#333"></div>
+        </div>`;
+      document.body.append(demo);
+      const colors = [
+        "[data-sticky]",
+        ".border",
+        "#plugin",
+        ".border-dashed",
+        ".bg-surface",
+        "[data-composer-utility-rail]",
+        "[data-composer-body]",
+      ].map(
+        (q, i) => getComputedStyle(demo.querySelector(q), i === 0 ? "::before" : null).backgroundColor,
+      );
+      demo.remove();
+      return colors;
+    });
+    assert.equal(pages.pop(), "rgba(0, 0, 0, 0)");
+    for (const color of pages) assert.match(color, /^rgba\(\d+, \d+, \d+, 0\.[1-9]/);
     const project = await page.evaluate(() => {
       const dialog = document.createElement("section");
       dialog.setAttribute("role", "dialog");
