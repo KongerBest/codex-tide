@@ -138,13 +138,15 @@
           <h1>海岸的夜色</h1>
           <div class="thread-scroll-container">
             <article data-message-author-role="user">给夜间海图选三种颜色，标出航线和灯塔。</article>
-            <article data-local-conversation-final-assistant>
+            <article data-local-conversation-final-assistant data-response-update-host>
+              <div data-markdown-text-style="assistant-message">
               用深蓝铺海面，青色画航线。灯塔用暖黄，这样一眼就能找到它。
               <pre><code><b>const</b> coast = {
   sea:     <span>"#101E36"</span>,
   route:   <span>"#89DDDF"</span>,
   beacon:  <span style="color:#ffda93">"#FFDA93"</span>
 }</code></pre>
+              </div>
             </article>
           </div>
           <div class="composer-surface-chrome">

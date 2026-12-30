@@ -54,11 +54,36 @@ const { chromium } = require("playwright"),
       return colors.panel;
     };
     const autoPanel = await checkTint();
+    const reply = page.locator('[data-markdown-text-style="assistant-message"]');
+    const checkReply = async () => {
+      const metrics = await reply.evaluate((el) => {
+        const style = getComputedStyle(el);
+        const rgb = (str) => str.match(/[\d.]+/g).map(Number);
+        const [r, g, b, a] = rgb(style.backgroundColor);
+        // Composite against a white wallpaper, the brightest possible backdrop.
+        const luminance = (channels) => channels.reduce((sum, value, i) => {
+          const x = value / 255;
+          return sum + [0.2126, 0.7152, 0.0722][i] * (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+        }, 0);
+        const white = [r, g, b].map((v) => v * a + 255 * (1 - a));
+        return {
+          contrast: (luminance(rgb(style.color)) + 0.05) / (luminance(white) + 0.05),
+          overflow: el.scrollWidth - el.clientWidth,
+          filter: style.backdropFilter,
+        };
+      });
+      assert.ok(metrics.contrast >= 4.5);
+      assert.ok(metrics.overflow <= 1);
+      assert.match(metrics.filter, /blur/);
+      console.log("Reply contrast over white", metrics.contrast.toFixed(2));
+    };
+    await checkReply();
     const beforeColor = await bg();
     await tone.selectOption("manual");
     await page.locator("#toneHex").fill("CC3355");
     await page.locator("#toneHex").press("Enter");
     assert.equal(await page.locator("#toneHex").inputValue(), "#CC3355");
+    await checkReply();
     assert.notEqual(await bg(), beforeColor);
     assert.notEqual(await checkTint(), autoPanel);
     await page.locator("#palette-test").evaluate((el) => el.remove());
@@ -140,6 +165,7 @@ const { chromium } = require("playwright"),
 
     await page.setViewportSize({ width: 480, height: 720 });
     await page.waitForTimeout(300);
+    await checkReply();
     assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true);
     assert.equal(
       await page.evaluate(() => {

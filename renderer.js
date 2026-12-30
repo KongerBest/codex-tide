@@ -304,6 +304,44 @@ html.cgl-liquid [class~="group/tab"]:hover{background:var(--tide-pressed)!import
  html.cgl-liquid{--tide-sheet:rgb(var(--tide-panel,16,29,50))}
 }
 `;
+  style.textContent += `
+/* Keep the action row outside the assistant bubble. */
+@media screen {
+ html.cgl-liquid .thread-scroll-container [data-response-update-host] > [data-markdown-text-style="assistant-message"]:not(:empty) {
+  box-sizing:border-box;
+  width:fit-content;
+  max-width:100%;
+  min-width:0;
+  padding:12px clamp(12px,2vw,18px);
+  border-radius:6px 20px 20px 20px;
+  background:rgba(var(--tide-ink,12,19,31),.82);
+  box-shadow:inset 0 0 0 1px rgba(var(--tide-bright,190,205,225),.16),0 4px 14px #00000012;
+  backdrop-filter:blur(15px);
+  color:#f3f5f9;
+  --color-text:#f3f5f9;
+  --color-text-link:color-mix(in srgb,rgb(var(--tide-bright,170,220,255)) 70%,white);
+  overflow-wrap:anywhere;
+ }
+ html.cgl-liquid .thread-scroll-container [data-response-update-host] > [data-markdown-text-style="assistant-message"] a {
+  color:var(--color-text-link);
+  text-decoration:underline;
+  text-underline-offset:3px;
+ }
+}
+@media screen and (prefers-reduced-transparency:reduce) {
+ html.cgl-liquid .thread-scroll-container [data-response-update-host] > [data-markdown-text-style="assistant-message"]:not(:empty) {
+  background:rgb(var(--tide-ink,12,19,31));backdrop-filter:none
+ }
+}
+@media screen {
+ html.cgl-liquid .thread-scroll-container [data-response-update-host] > [data-markdown-text-style="assistant-message"]:has([class*="MediaWideBlock-"]) {
+  width:100%;
+ }
+ html.cgl-liquid .thread-scroll-container [data-response-update-host] > [data-markdown-text-style="assistant-message"] [class*="MediaWideBlock-"] {
+  max-width:100%;min-width:0;
+ }
+}
+`;
   document.head.append(style);
   const background = document.createElement("div");
   background.id = "cgl-liquid-background";
@@ -729,7 +767,7 @@ html.cgl-liquid [class~="group/tab"]:hover{background:var(--tide-pressed)!import
   optics?.attach($("toggle"));
   window.__cglLiquidGlass = {
     design: "tide-1.1",
-    version: "1.1.1",
+    version: "1.1.2",
     dispose() {
       cacheVideoPoster();
       disposed = true;
