@@ -10,11 +10,36 @@ const { chromium } = require("playwright"),
     await page.goto(pathToFileURL(process.cwd() + "/preview.html").href);
     await page.waitForSelector("#cgl-liquid-style", { state: "attached", timeout: 4000 });
     await page.waitForTimeout(650);
-    await page.screenshot({ path: "preview.png" });
+    if (process.argv.includes("--snapshot")) await page.screenshot({ path: "preview.png" });
     await page.mouse.move(1345, 803);
     await page.waitForTimeout(260);
     await page.locator("#toggle").click({ timeout: 2000 });
     assert.equal(await page.locator("#panel").isVisible(), true);
+    const tone = page.locator("#toneMode");
+    assert.equal(await tone.inputValue(), "auto");
+    const autoColor = await page.locator("#toneHex").inputValue();
+    assert.match(autoColor, /^#[0-9A-F]{6}$/);
+    const bg = () =>
+      page.locator(".composer-surface-chrome").evaluate((e) => getComputedStyle(e).backgroundColor);
+    const beforeColor = await bg();
+    await tone.selectOption("manual");
+    await page.locator("#toneHex").fill("CC3355");
+    await page.locator("#toneHex").press("Enter");
+    assert.equal(await page.locator("#toneHex").inputValue(), "#CC3355");
+    assert.notEqual(await bg(), beforeColor);
+    await page.locator("#swatches button").nth(1).click();
+    assert.equal(await page.locator("#toneHex").inputValue(), "#67C8A2");
+    await page.reload();
+    await page.waitForTimeout(400);
+    assert.equal(await tone.inputValue(), "manual");
+    assert.equal(await page.locator("#toneHex").inputValue(), "#67C8A2");
+    await page.mouse.move(300, 300);
+    await page.mouse.move(1345, 803);
+    await page.locator("#toggle").click({ timeout: 3000 });
+    await tone.selectOption("auto");
+    assert.equal(await page.locator("#toneHex").inputValue(), autoColor);
+    console.log("Auto/custom, presets and persistence passed", autoColor);
+
     await page.locator("#close").click();
     const checks = await page.evaluate(() => {
       const block = document.createElement("div");
@@ -33,6 +58,51 @@ const { chromium } = require("playwright"),
     assert.ok(checks.slice(0, 5).every((x) => x.includes("blur")));
     assert.equal(checks[5], "none");
     assert.equal(checks[6], "rgba(0, 0, 0, 0)");
+    const materials = await page.evaluate(() => {
+      const fixture = document.createElement("main");
+      fixture.innerHTML = `
+        <div class="command-menu-dialog" role="dialog"><div cmdk-root style="backdrop-filter:blur(24px)"><div role="listbox"></div></div></div>
+        <div class="composer-attachment-surface">
+          <span class="composer-attachment-surface absolute inset-0 pointer-events-none ring-inset"></span>
+          <button class="rounded-full bg-surface-elevated-secondary"></button>
+        </div>
+        <div class="annotationTheme-test bg-surface-elevated-secondary" role="toolbar"></div>
+        <div class="group/summary-panel bg-surface-elevated-secondary"></div>
+        <div class="bg-[var(--app-shell-panel-background)]"><div class="px-panel bg-surface" style="background:black"></div></div>
+        <div class="controlSurface-test x--color-background-viewer-control"></div>
+        <div role="alertdialog"></div><div data-sonner-toast></div>
+        <div role="listbox"></div>`;
+      document.body.append(fixture);
+      const style = (q) => getComputedStyle(fixture.querySelector(q));
+      const result = {
+        clear: ["[cmdk-root]", "[role=listbox]", ".ring-inset", ".px-panel"].map((q) => [
+          style(q).backgroundColor,
+          style(q).backdropFilter,
+        ]),
+        glass: [
+          ".command-menu-dialog",
+          "button",
+          "[role=toolbar]",
+          '[class*="summary-panel"]',
+          '[class*="--app-shell-panel-background"]',
+          "[role=alertdialog]",
+          "[data-sonner-toast]",
+          ":scope > [role=listbox]",
+        ].map((q) => style(q).backdropFilter),
+        viewer: style('[class*="controlSurface-"]').getPropertyValue(
+          "--color-background-viewer-control",
+        ),
+      };
+      fixture.remove();
+      return result;
+    });
+    for (const [color, filter] of materials.clear) {
+      assert.equal(color, "rgba(0, 0, 0, 0)");
+      assert.equal(filter, "none");
+    }
+    assert.ok(materials.glass.every((filter) => filter.includes("blur")));
+    assert.ok(materials.viewer.includes("24,43,67"));
+
     await page.setViewportSize({ width: 480, height: 720 });
     await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true);

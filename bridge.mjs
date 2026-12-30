@@ -133,7 +133,7 @@ async function update() {
       } else {
         if (
           !(await s.cdp.evaluate(
-            'window.__cglLiquidGlass?.design === "tide-1.0" && !!window.__cglLiquidGlass.wall',
+            'window.__cglLiquidGlass?.design === "tide-1.1" && !!window.__cglLiquidGlass.wall',
           ))
         )
           await s.cdp.evaluate(source);

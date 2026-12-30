@@ -1,6 +1,6 @@
-/* Local video-frame sampling. No screenshots, uploads, or network requests. */
+/* Local wallpaper sampling. No screenshots, uploads, or network requests. */
 (() => {
-  if (window.CGLVideoPalette?.version === "1.0.0") return;
+  if (window.CGLVideoPalette?.version === "1.1.0") return;
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const rgbToHsl = (rgb) => {
     const [r, g, b] = rgb.map((x) => x / 255),
@@ -33,137 +33,126 @@
                 : [c, 0, x];
     return channels.map((v) => Math.round((v + m) * 255));
   };
-  const css = (rgb) => `rgb(${rgb.join(",")})`;
-  const variables = [
-    "--cgl-menu-bg",
-    "--cgl-menu-raised",
-    "--cgl-menu-hover",
-    "--cgl-menu-border",
-    "--cgl-menu-text",
-    "--cgl-menu-muted",
-    "--cgl-menu-accent",
+  const hex = (rgb) =>
+    "#" +
+    rgb
+      .map((x) => Math.round(x).toString(16).padStart(2, "0"))
+      .join("")
+      .toUpperCase();
+  const vars = [
+    "--tide-ink",
+    "--tide-panel",
+    "--tide-bubble",
+    "--tide-bright",
+    "--tide-button",
+    "--tide-seed",
+    "--tide-accent",
+    "--tide-alt",
   ];
   window.CGLVideoPalette = class {
-    static version = "1.0.0";
-    constructor(video, key) {
+    static version = "1.1.0";
+    constructor(video, fallback, onChange) {
       this.video = video;
-      this.key = key;
+      this.fallback = new Image();
       this.root = document.documentElement;
-      this.current = null;
-      this.savedAt = 0;
-      this.disposed = false;
-      this.old = new Map(variables.map((k) => [k, this.root.style.getPropertyValue(k)]));
+      this.onChange = onChange;
       this.canvas = document.createElement("canvas");
       this.canvas.width = 48;
       this.canvas.height = 27;
       this.ctx = this.canvas.getContext("2d", { willReadFrequently: true });
-      this.apply([32, 62, 80]);
-      try {
-        const cached = JSON.parse(localStorage.getItem(key) || "null");
-        if (
-          Array.isArray(cached) &&
-          cached.length === 3 &&
-          cached.every((n) => Number.isFinite(n) && n >= 0 && n <= 255)
-        ) {
-          this.current = cached;
-          this.apply(cached);
-        }
-      } catch {}
-      this.frameReady = () => this.sample(true);
-      this.visible = () => {
-        if (!document.hidden) this.sample();
-      };
-      for (const type of ["loadeddata", "seeked", "playing"])
-        video.addEventListener(type, this.frameReady);
-      document.addEventListener("visibilitychange", this.visible);
-      this.timer = setInterval(() => {
-        if (!document.hidden && !video.paused) this.sample();
-      }, 6000);
+      this.refresh = () => this.sample(true);
+      this.fallback.onload = this.refresh;
+      this.fallback.src = fallback;
+      video.addEventListener("loadeddata", this.refresh);
+      document.addEventListener("visibilitychange", this.refresh);
+      this.timer = setInterval(() => this.sample(false), 2200);
     }
-    sample(immediate = false) {
-      if (this.disposed || !this.ctx || this.video.readyState < 2 || !this.video.videoWidth)
-        return false;
-      const v = this.video;
-      // Use the same centred cover crop as the visible wallpaper.
-      const viewRatio = innerWidth / Math.max(1, innerHeight);
-      let sw = v.videoWidth,
-        sh = v.videoHeight;
-      if (sw / sh > viewRatio) sw = sh * viewRatio;
-      else sh = sw / viewRatio;
-      try {
-        this.ctx.drawImage(
-          v,
-          (v.videoWidth - sw) / 2,
-          (v.videoHeight - sh) / 2,
-          sw,
-          sh,
-          0,
-          0,
-          this.canvas.width,
-          this.canvas.height,
+    configure(mode, color) {
+      this.mode = mode === "manual" ? "manual" : "auto";
+      if (this.mode === "manual") {
+        this.paint(
+          color
+            .slice(1)
+            .match(/../g)
+            .map((x) => parseInt(x, 16)),
         );
-        const data = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height).data;
-        const bins = new Map();
+      } else if (!this.sample(true)) this.paint(this.average || [89, 164, 202]);
+    }
+    sample(force) {
+      if (
+        this.mode !== "auto" ||
+        !this.ctx ||
+        (!force && (document.hidden || this.video.parentElement?.hidden))
+      )
+        return false;
+      const wall = this.video.parentElement?.querySelector("img:not([hidden])");
+      const src = wall?.naturalWidth
+        ? wall
+        : this.video.readyState >= 2 && this.video.style.display !== "none"
+          ? this.video
+          : this.fallback;
+      const width = src.naturalWidth || src.videoWidth,
+        height = src.naturalHeight || src.videoHeight;
+      if (!width || !height) return false;
+      const ratio = innerWidth / Math.max(1, innerHeight);
+      const sw = Math.min(width, height * ratio),
+        sh = Math.min(height, width / ratio);
+      try {
+        this.ctx.drawImage(src, (width - sw) / 2, (height - sh) / 2, sw, sh, 0, 0, 48, 27);
+        const data = this.ctx.getImageData(0, 0, 48, 27).data,
+          bins = new Map();
         for (let i = 0; i < data.length; i += 4) {
           const rgb = [data[i], data[i + 1], data[i + 2]],
-            hsl = rgbToHsl(rgb);
-          if (hsl[2] < 0.045 || hsl[2] > 0.94) continue;
-          const weight = 0.15 + hsl[1] * 0.85,
-            bin = hsl[1] < 0.08 ? "neutral" : Math.floor(hsl[0] / 30);
-          const entry = bins.get(bin) || { weight: 0, sum: [0, 0, 0] };
-          entry.weight += weight;
-          rgb.forEach((n, k) => (entry.sum[k] += n * weight));
-          bins.set(bin, entry);
+            [h, s, l] = rgbToHsl(rgb);
+          if (data[i + 3] < 128 || l < 0.035 || l > 0.97) continue;
+          const weight = (0.09 + s) * (0.4 + Math.min(l, 1 - l));
+          const key = s < 0.09 ? -1 : Math.floor(((h + 15) % 360) / 30);
+          const bin = bins.get(key) || { score: 0, sum: [0, 0, 0] };
+          bin.score += weight;
+          rgb.forEach((x, k) => (bin.sum[k] += x * weight));
+          bins.set(key, bin);
         }
-        const winner = [...bins.values()].sort((a, b) => b.weight - a.weight)[0];
-        if (!winner) return false; // Black frames retain the last valid palette.
-        const next = winner.sum.map((n) => n / winner.weight);
-        this.current =
-          !this.current || immediate ? next : this.current.map((n, k) => n * 0.84 + next[k] * 0.16);
-        this.apply(this.current);
-        if (immediate || Date.now() - this.savedAt > 30000) {
-          try {
-            localStorage.setItem(this.key, JSON.stringify(this.current.map(Math.round)));
-            this.savedAt = Date.now();
-          } catch {}
-        }
+        const best = [...bins.values()].sort((a, b) => b.score - a.score)[0];
+        if (!best) return false;
+        const rgb = best.sum.map((x) => x / best.score);
+        if (force || !this.average || src !== this.lastSource) this.average = rgb;
+        else this.average = this.average.map((x, k) => 0.72 * x + 0.28 * rgb[k]);
+        this.lastSource = src;
+        this.paint(this.average);
         return true;
       } catch {
         return false;
       }
     }
-    apply(rgb) {
-      const [h, s] = rgbToHsl(rgb),
-        sat = clamp(s * 0.55, 0.1, 0.34);
-      const palette = {
-        "--cgl-menu-bg": css(hslToRgb([h, sat, 0.155])),
-        "--cgl-menu-raised": css(hslToRgb([h, sat, 0.2])),
-        "--cgl-menu-hover": css(hslToRgb([h, sat, 0.255])),
-        "--cgl-menu-border": css(hslToRgb([h, sat * 0.8, 0.36])),
-        "--cgl-menu-text": "rgb(245,249,252)",
-        "--cgl-menu-muted": css(hslToRgb([h, 0.16, 0.78])),
-        "--cgl-menu-accent": css(hslToRgb([h, clamp(s, 0.3, 0.65), 0.79])),
-      };
-      for (const [name, value] of Object.entries(palette)) this.root.style.setProperty(name, value);
-      this.palette = palette;
+    paint(rgb) {
+      const [h, s, l] = rgbToHsl(rgb);
+      const sat = s < 0.08 ? 0 : clamp(s, 0.2, 0.8);
+      const tone = (f, level) => hslToRgb([h, sat * f, level]).join(",");
+      const values = [
+        tone(0.7, 0.113),
+        tone(0.76, 0.14),
+        tone(0.93, 0.25),
+        tone(0.86, 0.79),
+        tone(0.93, 0.27),
+        rgb.map(Math.round).join(","),
+        hex(rgb),
+        tone(0.7, 0.22),
+      ];
+      if (this.last === values[6]) return;
+      this.last = values[6];
+      vars.forEach((name, i) => this.root.style.setProperty(name, values[i]));
+      this.onChange(this.last);
     }
     reset() {
-      this.current = null;
-      this.apply([32, 62, 80]);
-      try {
-        localStorage.removeItem(this.key);
-      } catch {}
+      this.average = null;
+      this.sample(true);
     }
     dispose() {
-      this.disposed = true;
       clearInterval(this.timer);
-      for (const type of ["loadeddata", "seeked", "playing"])
-        this.video.removeEventListener(type, this.frameReady);
-      document.removeEventListener("visibilitychange", this.visible);
-      for (const [key, value] of this.old) {
-        if (value) this.root.style.setProperty(key, value);
-        else this.root.style.removeProperty(key);
-      }
+      document.removeEventListener("visibilitychange", this.refresh);
+      this.video.removeEventListener("loadeddata", this.refresh);
+      this.fallback.onload = null;
+      vars.forEach((k) => this.root.style.removeProperty(k));
     }
   };
 })();

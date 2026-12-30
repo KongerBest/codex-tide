@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "codex-tide-glass-v1";
   const POSTER_KEY = KEY + "-video-poster";
-  if (window.__cglLiquidGlass?.design === "tide-1.0") return;
+  if (window.__cglLiquidGlass?.design === "tide-1.1") return;
   function videoFramePoster(source) {
     if (!source || source.readyState < 2 || !source.videoWidth) return "";
     try {
@@ -42,6 +42,8 @@
   )
     return;
   const defaults = {
+    toneMode: "auto",
+    tone: "#71C4DB",
     enabled: true,
     depth: 34,
     blur: 3,
@@ -55,6 +57,8 @@
   try {
     settings = { ...settings, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
   } catch {}
+  if (!/^#[0-9a-f]{6}$/i.test(settings.tone)) settings.tone = defaults.tone;
+  if (settings.toneMode !== "manual") settings.toneMode = "auto";
   if (settings.material !== 3) {
     settings = { ...settings, blur: 0, opacity: 0, material: 3 };
     try {
@@ -80,7 +84,7 @@
   style.textContent = `html.cgl-liquid main [class*="footer-"].pointer-events-none.bottom-0:has([data-thread-scroll-footer], [class*="ComposerLayoutRoot-"])::before,
 html.cgl-liquid main [class*="footer-"].pointer-events-none.bottom-0:has([data-thread-scroll-footer], [class*="ComposerLayoutRoot-"])::after{background:transparent!important}
 html.cgl-liquid .shell-debug-panel-margins .pointer-events-none.top-0[class*="--app-shell-content-fade"]{background-image:none!important}
-html.cgl-liquid :is(.composer-surface-chrome,[class*="ComposerLayoutRoot-"])[data-cgl-lens]{background:radial-gradient(ellipse 80% 150% at var(--lens-x,10%) var(--lens-y,0%),#cbf2ff12,transparent 90%),linear-gradient(115deg,#80cfef0d,#a7afff06 55%,#aea8ff13),rgba(23,37,59,calc(.42 + var(--cgl-opacity, .24)*.35))!important;backdrop-filter:blur(24px) saturate(135%)!important}
+html.cgl-liquid :is(.composer-surface-chrome,[class*="ComposerLayoutRoot-"])[data-cgl-lens]{background:radial-gradient(ellipse 80% 150% at var(--lens-x,10%) var(--lens-y,0%),#cbf2ff12,transparent 90%),linear-gradient(115deg,rgba(var(--tide-seed,128,207,239),.10),#a7afff06 55%,#aea8ff13),rgba(var(--tide-panel,23,37,59),calc(.42 + var(--cgl-opacity, .24)*.35))!important;backdrop-filter:blur(24px) saturate(135%)!important}
 @media(prefers-reduced-transparency:reduce){html.cgl-liquid :is(.composer-surface-chrome,[class*="ComposerLayoutRoot-"])[data-cgl-lens]{background:#1c2a42!important;backdrop-filter:none!important}}
 /* Tide: embedded Dot conversations */
 html.cgl-liquid main:has(.messaging-root.messaging-embedded) [class*="header-"].pointer-events-none[class*="--app-shell-content-fade"]{background-image:none!important}
@@ -95,11 +99,11 @@ html.cgl-liquid .messaging-root.messaging-embedded .conversation-viewport>.messa
  mask-image:linear-gradient(to bottom, transparent var(--messaging-header-inset,0px), #000 calc(var(--messaging-header-inset,0px) + 14px), #000 calc(100% - var(--messaging-footer-height,0px) - 14px),transparent calc(100% - var(--messaging-footer-height,0px)))!important;
 }
 html.cgl-liquid .messaging-root.messaging-embedded .message-row .message-bubble {
- background:linear-gradient(118deg,#95d9f515,#c5d3ff09),rgba(29,46,70,.76)!important;
+ background:linear-gradient(118deg,#95d9f515,#c5d3ff09),rgba(var(--tide-panel,29,46,70),.76)!important;
  color:#e6eef9!important;box-shadow:inset 0 0 0 1px #cbecff13;
 }
 html.cgl-liquid .messaging-root.messaging-embedded .message-row.self .message-bubble {
- background:linear-gradient(118deg,#4cacca45,#798ae045),#193757b5!important;
+ background:linear-gradient(118deg,rgba(var(--tide-seed,76,172,202),.16),#798ae045),rgba(var(--tide-bubble,25,55,87),.81)!important;
  color:#eefaff!important;box-shadow:inset 0 0 0 1px #a8e8ff26;
 }
 html.cgl-liquid .messaging-root.messaging-embedded .timestamp-divider{color:#abbed6}
@@ -107,7 +111,7 @@ html.cgl-liquid .messaging-root.messaging-embedded .conversation-footer .rounded
 @media(prefers-reduced-transparency:reduce){html.cgl-liquid .messaging-root.messaging-embedded .thread-pane{background:#142037!important}}
 
 html.cgl-liquid [data-composer-rail-item]:has(.vertical-scroll-fade-mask.min-h-token-button-composer){
- background:linear-gradient(115deg,#80cfef10,#a7afff05 55%,#aea8ff14),rgba(23,37,59,.78)!important;
+ background:linear-gradient(115deg,#80cfef10,#a7afff05 55%,#aea8ff14),rgba(var(--tide-panel,23,37,59),.78)!important;
  backdrop-filter:blur(24px) saturate(135%)!important;
  border-color:#b9ddff29!important;box-shadow:inset 0 1px 0 #d8efff15!important;
  --color-text-secondary:#c2d5ec;--color-text-tertiary:#9fbad5;color:#e3edfb!important
@@ -119,9 +123,9 @@ html.cgl-liquid [data-composer-rail-item]:has(.vertical-scroll-fade-mask.min-h-t
 @media(prefers-reduced-transparency:reduce){html.cgl-liquid [data-composer-rail-item]:has(.vertical-scroll-fade-mask.min-h-token-button-composer){background:#20324b!important;backdrop-filter:none!important}}
 /* Shared materials. Keep document viewers, destructive buttons and diffs native. */
 html.cgl-liquid {
- --tide-float:linear-gradient(136deg,#bceaff0b,transparent 62%,#a3a4ff0c),rgba(16,29,50,.91);
+ --tide-float:linear-gradient(136deg,#bceaff0b,transparent 62%,#a3a4ff0c),rgba(var(--tide-panel,16,29,50),.91);
  --tide-line:#c5e5ff26;
- --tide-hover:#9edcff19;
+ --tide-hover:rgba(var(--tide-bright,158,220,255),.14);
  --tide-glow:inset 0 1px 0 #ddf5ff17,0 12px 38px #02091645;
  --tide-frost:blur(24px) saturate(132%);
 }
@@ -153,7 +157,7 @@ html.cgl-liquid [data-thread-scroll-footer] :is(.bg-surface-secondary,.bg-surfac
  background:var(--tide-float)!important;border-color:var(--tide-line)!important;backdrop-filter:var(--tide-frost);
 }
 html.cgl-liquid :is(.thread-scroll-container,[data-local-conversation-final-assistant],.messaging-embedded) :is([class^="CodeBlock-"],[class*=" CodeBlock-"]){
- background:#0b172bd9!important;border-color:var(--tide-line)!important;--color-surface:#15253c;--color-surface-secondary:#1b2d46;
+ background:rgba(var(--tide-ink,11,23,43),.9)!important;border-color:var(--tide-line)!important;--color-surface:#15253c;--color-surface-secondary:#1b2d46;
 }
 html.cgl-liquid :is([class^="CodeBlock-"],[class*=" CodeBlock-"]) :is(pre,.bg-surface-secondary){background:transparent!important}
 html.cgl-liquid :is(.thread-scroll-container,.messaging-embedded) :not(pre)>code:not([class*="language-"]){background-color:#a4cbff17;border-color:var(--tide-line)}
@@ -161,7 +165,7 @@ html.cgl-liquid .thread-scroll-container table :is(th,td){border-color:var(--tid
 html.cgl-liquid .thread-scroll-container table th{background-color:#8bc8fe14}
 html.cgl-liquid .thread-scroll-container :is(.bg-composer-primary,.bg-primary-solid):is(button,[role=button]):not(:disabled),
 html.cgl-liquid .messaging-embedded button.bg-composer-primary:not(:disabled){
- background:linear-gradient(126deg,#347a98,#425f9e)!important;color:#fff;box-shadow:inset 0 1px 0 #c0ecff47;
+ background:linear-gradient(126deg,rgb(var(--tide-button,52,122,152)),rgb(var(--tide-alt,66,95,158)))!important;color:#fff;box-shadow:inset 0 1px 0 #c0ecff47;
 }
 @media(prefers-reduced-transparency:reduce){
  html.cgl-liquid{--tide-float:#172840;--tide-frost:none}
@@ -173,31 +177,76 @@ html.cgl-liquid,.cgl-liquid body{background:#10192b!important}
 .cgl-liquid body>#root{position:relative;isolation:isolate;background:transparent!important}
 .cgl-liquid .shell-debug-panel-margins{background:none!important}
 .cgl-liquid .shell-debug-panel-margins div[class*="backing-"].pointer-events-none.absolute.inset-y-0.end-0::before{
- background:linear-gradient(110deg,#a5ceff06,transparent 35%,#c9afff04),rgba(9,16,31,var(--tide-depth,.34))!important;
+ background:linear-gradient(110deg,#a5ceff06,transparent 35%,#c9afff04),rgba(var(--tide-ink,9,16,31),var(--tide-depth,.34))!important;
  box-shadow:inset 1px 1px 0 #cddfff0d!important}
 .cgl-liquid :is(main.main-surface,main.bg-surface,main[class*="MainContentSurface-"],[role=main],.thread-scroll-container,[data-thread-scroll-container],aside.app-shell-left-panel .sidebar-navigation,[data-thread-scroll-footer=true],[data-thread-scroll-footer=true]>.pointer-events-none.bg-surface){background:transparent!important}
 .cgl-liquid [class*="MainContentTopFade-"],.cgl-liquid main .from-surface.pointer-events-none{background-image:none!important}
 .cgl-liquid [data-composer-utility-bar-variant=home] :is([class*="ComposerLayoutBody-"],[data-composer-utility-rail]){background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
-.cgl-liquid :is(aside.app-shell-left-panel,main.main-surface,main:has([data-thread-scroll-footer])){--color-text:#e4ebf7;--color-text-secondary:#b4c3d8;--color-text-tertiary:#95a9c3;color:#e4ebf7;--color-text-link:#9fdafa}
+.cgl-liquid :is(aside.app-shell-left-panel,main.main-surface,main:has([data-thread-scroll-footer])){--color-text:#e4ebf7;--color-text-secondary:#b4c3d8;--color-text-tertiary:#95a9c3;color:#e4ebf7;--color-text-link:rgb(var(--tide-bright,159,218,250))}
 .cgl-liquid [data-cgl-lens]{
  position:relative;isolation:isolate;
- background:radial-gradient(ellipse 75% 150% at var(--lens-x,14%) var(--lens-y,0%),#bce9ff0d,transparent 92%),linear-gradient(123deg,#d3f3ff0c,transparent 60%,#b7afff0a),rgba(10,21,40,var(--cgl-opacity))!important;
+ background:radial-gradient(ellipse 75% 150% at var(--lens-x,14%) var(--lens-y,0%),rgba(var(--tide-seed,188,233,255),.085),transparent 92%),linear-gradient(123deg,#d3f3ff0c,transparent 60%,#b7afff0a),rgba(var(--tide-ink,10,21,40),var(--cgl-opacity))!important;
  border:0!important;box-shadow:inset 0 1px 0 #e1f8ff26,inset 0 -1px 0 #a6baf50b,0 10px 32px #03081a25!important}
 .cgl-liquid [data-cgl-lens]::before{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;padding:1px;
  background:conic-gradient(from var(--lens-angle,142deg),#9babf620,#e7edff0a 22%,#bcf4ff50 41%,#b3daff0a 56%,#dde1ff08 79%,#bab1ff4d 94%,#9babf620);
  mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);mask-composite:exclude}
 .cgl-liquid aside.app-shell-left-panel[data-cgl-lens]{border-radius:20px;margin:8px 0 8px 0;height:calc(100% - 16px);box-shadow:inset 0 1px 0 #ebfaff12,0 6px 25px #03091c1a!important}
 .cgl-liquid aside.app-shell-left-panel::before{inset:0 5px;opacity:.45}
-.cgl-liquid aside :is([aria-current=page],[aria-selected=true]){background:#b0daff16!important;border-radius:11px}
+.cgl-liquid aside :is([aria-current=page],[aria-selected=true]){background:rgba(var(--tide-seed,176,218,255),.18)!important;border-radius:11px}
 .cgl-liquid :is(.composer-surface-chrome,[class*="ComposerLayoutRoot-"])[data-cgl-lens]{border-radius:25px;box-shadow:inset 0 1px 0 #eafaff33,0 12px 40px #03091d47!important}
 .cgl-liquid :is(.composer-surface-chrome,[class*="ComposerLayoutRoot-"]):focus-within{box-shadow:inset 0 1px 0 #c3efff44,0 0 0 1px #a3deff26,0 10px 45px #0b243b66!important}
-.cgl-liquid :is(.bg-user-message,article[data-message-author-role=user]){background:linear-gradient(120deg,#74cfed27,#a3afff23),#14284085!important;color:#e6f6ff!important;box-shadow:inset 0 0 0 1px #afdeff16;border-radius:21px!important}
+.cgl-liquid :is(.bg-user-message,article[data-message-author-role=user]){background:linear-gradient(120deg,rgba(var(--tide-seed,116,207,237),.20),#a3afff23),rgba(var(--tide-bubble,20,40,64),.72)!important;color:#e6f6ff!important;box-shadow:inset 0 0 0 1px #afdeff16;border-radius:21px!important}
 .cgl-liquid :is(.cgl-assistant-turn,[data-local-conversation-final-assistant]){color:#e1e9f5; text-shadow:none}
-.cgl-liquid :is(.cgl-assistant-turn,[data-local-conversation-final-assistant]) a{color:#9cdcf6}
-.cgl-liquid pre{background:#09132694!important;border-radius:13px}
+.cgl-liquid :is(.cgl-assistant-turn,[data-local-conversation-final-assistant]) a{color:rgb(var(--tide-bright,156,220,246))}
+.cgl-liquid pre{background:rgba(var(--tide-ink,9,19,38),.72)!important;border-radius:13px}
 .cgl-liquid :is([role=dialog],[role=menu],[role=listbox]){background:#17243af7!important;color:#eaf1ff!important;border-color:#c0d4ff20!important;box-shadow:0 15px 65px #020a1e50}
-.cgl-liquid ::selection{background:#6da9d166;color:white}
+.cgl-liquid ::selection{background:rgba(var(--tide-seed,109,169,209),.42);color:white}
 @media(prefers-reduced-transparency:reduce){.cgl-liquid [data-cgl-lens],.cgl-liquid .shell-debug-panel-margins{background:#142037!important;backdrop-filter:none!important}}
+`;
+  style.textContent += `
+/* Paint one layer per panel. Keep image pixels and hit targets unobscured. */
+html.cgl-liquid [class*="--app-shell-panel-background"]:has(.px-panel.bg-surface),
+html.cgl-liquid [role=toolbar][class*="annotationTheme-"],
+html.cgl-liquid .composer-attachment-surface > button.rounded-full.bg-surface-elevated-secondary {
+ background:var(--tide-float)!important;backdrop-filter:var(--tide-frost)!important;
+ border-color:var(--tide-line)!important;color:#deedff!important;
+}
+html.cgl-liquid [class*="--app-shell-panel-background"] .px-panel.bg-surface {
+ background:transparent!important;scrollbar-color:#9bc6e54d transparent;
+}
+html.cgl-liquid .composer-attachment-surface .composer-attachment-surface.absolute.inset-0,
+html.cgl-liquid .command-menu-dialog [role=listbox] {
+ background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;
+}
+html.cgl-liquid .composer-attachment-surface .composer-attachment-surface.pointer-events-none.ring-inset {
+ box-shadow:inset 0 0 0 1px #c5e5ff36!important;
+}
+html.cgl-liquid .composer-attachment-surface > button.rounded-full.bg-surface-elevated-secondary:hover {
+ background:#355976!important;
+}
+html.cgl-liquid .command-menu-dialog[role=dialog] {
+ border-radius:22px;--color-background-primary:transparent;--color-surface:transparent;
+}
+html.cgl-liquid .command-menu-dialog :is([cmdk-root],[data-cmdk-root]) {
+ background:transparent!important;border-color:var(--tide-line)!important;box-shadow:none!important;backdrop-filter:none!important;
+}
+html.cgl-liquid .command-menu-dialog [role=option][aria-selected=true]{background-color:var(--tide-hover)!important}
+html.cgl-liquid .command-menu-dialog [role=option]:focus-visible{outline:2px solid #96cff3;outline-offset:-2px}
+html.cgl-liquid :is(.bg-surface,.bg-surface-secondary).select-none:has([data-settings-panel],[data-settings-nav-scroll-container]){
+ background:linear-gradient(130deg,#152b43cb,#192640bd)!important;
+}
+html.cgl-liquid :is([data-settings-panel],[data-settings-nav-scroll-container]){scrollbar-color:#9bc6e54d transparent}
+@media(prefers-reduced-transparency:reduce){
+ html.cgl-liquid :is(.bg-surface,.bg-surface-secondary).select-none:has([data-settings-panel],[data-settings-nav-scroll-container]){background:#142339!important}
+}
+html.cgl-liquid main [class~="group/summary-panel"].bg-surface-elevated-secondary {
+ background:var(--tide-float)!important;backdrop-filter:var(--tide-frost);
+ border-color:var(--tide-line)!important;box-shadow:var(--tide-glow)!important;
+ --color-text-secondary:#c2d4e6;--color-surface:#1b2c43;
+}
+html.cgl-liquid main [class*="controlSurface-"][class*="--color-background-viewer-control"] {
+ --color-background-viewer-control:rgba(24,43,67,.94)!important;
+}
 `;
   document.head.append(style);
   const background = document.createElement("div");
@@ -263,9 +312,7 @@ html.cgl-liquid,.cgl-liquid body{background:#10192b!important}
   });
   background.append(video, dimmer);
   document.body.prepend(background);
-  const adaptivePalette = window.CGLVideoPalette
-    ? new window.CGLVideoPalette(video, KEY + "-palette")
-    : null;
+
   const optics = window.CGLGlassOptics ? new window.CGLGlassOptics() : null;
   // Settings live in an isolated shadow tree, outside the application's React tree.
   const host = document.createElement("div");
@@ -311,21 +358,33 @@ html.cgl-liquid,.cgl-liquid body{background:#10192b!important}
     .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:15px; }
     output { color:#b6e0ff; } .top { display:flex; justify-content:space-between; align-items:center; }
 
-    #panel,#toggle{border:1px solid #cdeaff24;box-shadow:inset 0 1px 0 #dfedff19,0 12px 46px #03091942;background:#15243bf5}
+    #panel,#toggle{border:1px solid #cdeaff24;box-shadow:inset 0 1px 0 #dfedff19,0 12px 46px #03091942;background:rgba(var(--tide-panel,21,36,59),.96)}
     #panel{border-radius:23px;padding:22px;animation-duration:.2s}
-    #toggle{background:#1b2c44d9;font-size:12px;padding:7px 13px;color:#c0d7ea}
+    #toggle{background:rgba(var(--tide-panel,27,44,68),.88);font-size:12px;padding:7px 13px;color:#c0d7ea}
     #toggle:hover{background:#314860;color:white}
     .cgl-lens::before{opacity:.16}button{border-radius:11px;border-color:#def1ff19;font-size:13px}
     #close{padding:2px 10px;font-size:17px}
     input[type=range]{height:5px;margin:7px 0;accent-color:#90d3e3}
     h2{font-weight:550;letter-spacing:.12em}
     @media(max-width:850px){#toggle{width:30px;padding:5px;overflow:hidden;white-space:nowrap;text-align:left;text-indent:3px}}
+    select,#toneHex{color:#edf4ff;background:#08142766;border:1px solid #ddeeff2b;padding:5px 9px;font:inherit;border-radius:10px}
+    option{color:white;background:#1a293e}
+    .tide-color-row,#swatches{display:flex;gap:10px;align-items:center;margin:10px 1px}
+    #toneColor{width:38px;height:32px;cursor:pointer;background:transparent;border:none;padding:0}
+    #toneColor::-webkit-color-swatch{border:1px solid #fff4;border-radius:7px}
+    #toneHex{font:14px Consolas,monospace;width:96px}
+    #toneInfo,output{color:rgb(var(--tide-bright,180,218,239))}
+    #swatches button{width:25px;height:25px;padding:0;border-radius:50%}
+    #swatches button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
+    #panel input[type=range],#panel input[type=checkbox]{accent-color:rgb(var(--tide-bright,164,216,230))}
+    #panel select:focus-visible{outline:2px solid rgb(var(--tide-bright,164,216,230))}
+
   </style>
   <section id="panel" hidden aria-label="液态玻璃设置">
     <div class="top"><h2>潮汐</h2><button id="close" aria-label="关闭设置">×</button></div>
     <p class="hint">调高聊天区遮光，文字会更清楚。</p>
     <label class="row">启用玻璃外观<input id="enabled" type="checkbox"></label>
-    <label class="row" for="depth">聊天区遮光<output id="depth-value"></output></label><input id="depth" type="range" min="0" max="85"><label class="row" for="refraction">透镜折射<output id="refraction-value"></output></label>
+    <div id="toneControls"><div class="row"><label for="toneMode">主题色</label><select id="toneMode"><option value="auto">从背景取色</option><option value="manual">自定义</option></select></div><div class="tide-color-row"><input type="color" aria-label="选择主题色" id="toneColor"><input id="toneHex" aria-label="主题色十六进制值" maxlength="7" spellcheck="false"><small id="toneInfo">自动</small></div><div id="swatches"></div></div><label class="row" for="depth">聊天区遮光<output id="depth-value"></output></label><input id="depth" type="range" min="0" max="85"><label class="row" for="refraction">透镜折射<output id="refraction-value"></output></label>
     <input id="refraction" type="range" min="0" max="45">
     <label class="row" for="blur">玻璃柔化<output id="blur-value"></output></label>
     <input id="blur" type="range" min="0" max="12" step="0.2">
@@ -342,6 +401,66 @@ html.cgl-liquid,.cgl-liquid body{background:#10192b!important}
   <button id="toggle" aria-expanded="false">◌　外观</button>`;
   document.body.append(host);
   const $ = (id) => shadow.getElementById(id);
+  const updateColor = (color) => {
+    $("toneColor").value = color;
+    $("toneHex").value = color;
+    for (const b of $("swatches").children) b.setAttribute("aria-pressed", String(b.title === color));
+  };
+  const adaptivePalette = new window.CGLVideoPalette(
+    video,
+    "data:image/svg+xml," + encodeURIComponent(scenery),
+    updateColor,
+  );
+  function syncTone() {
+    const auto = settings.toneMode !== "manual";
+    $("toneMode").value = auto ? "auto" : "manual";
+    $("toneHex").readOnly = auto;
+    $("toneInfo").textContent = auto ? "自动取色" : "HEX";
+    $("swatches").hidden = auto;
+    adaptivePalette.configure(settings.toneMode, settings.tone);
+    updateColor(adaptivePalette.last);
+  }
+  function custom(color) {
+    if (!/^#[A-F0-9]{6}$/i.test(color)) return;
+    settings.toneMode = "manual";
+    settings.tone = color.toUpperCase();
+    syncTone();
+    save();
+  }
+  for (const [name, color] of Object.entries({
+    冰川: "#71C4DB",
+    薄荷: "#67C8A2",
+    紫藤: "#A68CFF",
+    玫瑰: "#E38CA9",
+    琥珀: "#F0B66B",
+    银灰: "#ABB2BA",
+  })) {
+    const b = document.createElement("button");
+    b.title = color;
+    b.style.background = color;
+    b.setAttribute("aria-label", name);
+    b.onclick = () => custom(color);
+    $("swatches").append(b);
+  }
+  $("toneMode").onchange = (e) => {
+    settings.toneMode = e.target.value;
+    syncTone();
+    save();
+  };
+  $("toneColor").oninput = (e) => custom(e.target.value);
+  $("toneHex").onchange = (e) => {
+    const text = e.target.value.trim().replace(/^#/, "");
+    if (/^[A-F0-9]{6}$/i.test(text)) custom("#" + text);
+    else updateColor(adaptivePalette.last);
+  };
+  $("toneHex").onkeydown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      e.stopPropagation();
+      e.target.blur();
+    }
+  };
+
   if (previousPanelOpen) {
     $("panel").hidden = false;
     $("toggle").setAttribute("aria-expanded", "true");
@@ -362,6 +481,7 @@ html.cgl-liquid,.cgl-liquid body{background:#10192b!important}
     $("pause").textContent = settings.paused ? "继续视频" : "暂停视频";
   }
   function apply() {
+    syncTone();
     document.documentElement.classList.toggle("cgl-liquid", !!settings.enabled);
     document.documentElement.style.setProperty("--cgl-blur", settings.blur + "px");
     document.documentElement.style.setProperty("--cgl-opacity", settings.opacity / 100);
@@ -552,8 +672,8 @@ html.cgl-liquid,.cgl-liquid body{background:#10192b!important}
   optics?.attach($("panel"));
   optics?.attach($("toggle"));
   window.__cglLiquidGlass = {
-    design: "tide-1.0",
-    version: "2.4.0",
+    design: "tide-1.1",
+    version: "1.1.0",
     dispose() {
       cacheVideoPoster();
       disposed = true;
@@ -604,7 +724,7 @@ html.cgl-liquid,.cgl-liquid body{background:#10192b!important}
   theme.tideFade = true;
   sheet.append(`
  html.cgl-liquid .thread-scroll-container > [data-tide-fade]{mask-image:linear-gradient(to bottom,#000 calc(var(--tide-edge) - 20px),transparent var(--tide-edge))!important}
- html.cgl-liquid .shell-debug-panel-margins [class*="ComposerLayoutRoot-"][data-cgl-lens]{background-color:rgba(23,37,59,calc(.62 + var(--cgl-opacity,.24)*.25))!important}
+ html.cgl-liquid .shell-debug-panel-margins [class*="ComposerLayoutRoot-"][data-cgl-lens]{background-color:rgba(var(--tide-panel,23,37,59),calc(.62 + var(--cgl-opacity,.24)*.25))!important}
  `);
   let pairs = [];
   function clear(col) {
@@ -725,7 +845,7 @@ html.cgl-liquid,.cgl-liquid body{background:#10192b!important}
 #we{padding:14px 0 12px;border-top:1px solid #b1cdff20;border-bottom:1px solid #b1cdff20;margin:14px 0}
 #we nav{display:flex;gap:4px;background:#09162288;border-radius:13px;padding:4px}
 #we nav button{flex:1;padding:6px 2px;font-size:12px;border:0;background:transparent;color:#b4cadd}
-#we button[aria-pressed=true]{background:#669bb842;color:#edfbff;box-shadow:inset 0 0 0 1px #8de1ff59}
+#we button[aria-pressed=true]{background:rgba(var(--tide-seed,102,155,184),.28);color:#edfbff;box-shadow:inset 0 0 0 1px #8de1ff59}
 #weGallery{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:222px;overflow:auto;padding:3px}
 #weGallery button{padding:3px;min-width:0;text-align:left}
 #weGallery img{display:block;width:100%;aspect-ratio:1.88;object-fit:cover;border-radius:8px;background:#162438}
@@ -734,10 +854,10 @@ html.cgl-liquid,.cgl-liquid body{background:#10192b!important}
 #wePause{padding:3px 8px;font-size:12px}
 #we .top{margin-bottom:8px;font-size:13px}
 #panel{scrollbar-width:thin;scrollbar-color:#61778f transparent}
-</style><div id="we"><div class="top"><b>Wallpaper Engine</b><button id="wePause">暂停</button></div><nav><button data-mode="follow">跟随桌面</button><button data-mode="pick">手动选择</button><button data-mode="off">原背景</button></nav><div id="weNote" role="status"></div><div id="weGallery" hidden></div><label class="row" for="weBlur">壁纸柔化<output id="weBlurVal"></output></label><input id="weBlur" type="range" min="0" max="20"></div>`;
-  el("enabled").parentElement.after(box);
+</style><div id="we"><div class="top"><b>Wallpaper Engine</b><button id="wePause">暂停</button></div><nav><button data-mode="follow">跟随桌面</button><button data-mode="pick">手动选择</button><button data-mode="off">原背景</button></nav><label class="row" for="wallRate">帧率上限<select id="wallRate"><option value="60">60 FPS</option><option value="30">30 FPS</option></select></label><div id="weNote" role="status"></div><div id="weGallery" hidden></div><label class="row" for="weBlur">壁纸柔化<output id="weBlurVal"></output></label><input id="weBlur" type="range" min="0" max="20"></div>`;
+  el("toneControls").after(box);
   const key = "tide-we-v1";
-  let state = { mode: "off", id: "", paused: false, blur: 2 },
+  let state = { mode: "off", id: "", paused: false, blur: 2, fps: 60 },
     list = [],
     active = "",
     name = "",
@@ -751,7 +871,12 @@ html.cgl-liquid,.cgl-liquid body{background:#10192b!important}
       localStorage.setItem(key, JSON.stringify(state));
     } catch {}
   };
+  el("wallRate").onchange = () => {
+    state.fps = Number(el("wallRate").value);
+    save();
+  };
   function draw() {
+    el("wallRate").value = String(state.fps === 30 ? 30 : 60);
     const off = state.mode === "off";
     for (const b of box.querySelectorAll("nav button"))
       b.setAttribute("aria-pressed", String(b.dataset.mode === state.mode));

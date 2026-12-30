@@ -18,6 +18,7 @@ let items = [],
   proc,
   owned = false,
   playing = "",
+  frameLimit = 60,
   until = 0,
   start = 0,
   reason = "",
@@ -110,7 +111,8 @@ export async function stopWall() {
     await control(["closeWallpaper", "-location", windowName]).catch(() => {});
   }
 }
-async function launch(item) {
+async function launch(item, rate) {
+  frameLimit = rate;
   let input;
   if (item.type === "video")
     input = [
@@ -122,7 +124,7 @@ async function launch(item) {
       "-i",
       item.src,
       "-vf",
-      "fps=18,scale=1280:-2",
+      `select='isnan(prev_selected_t)+gte(t-prev_selected_t,${1 / rate - 0.001})',scale=1280:-2:flags=fast_bilinear`,
     ];
   else {
     const { stdout } = await run("tasklist.exe", ["/FI", "IMAGENAME eq wallpaper64.exe", "/NH"], opts);
@@ -162,7 +164,11 @@ async function launch(item) {
       "-filter_complex",
       "gfxcapture=window_title=^" +
         windowName +
-        "$:window_exe=wallpaper64:capture_cursor=0:max_framerate=18,hwdownload,format=bgra,setpts=N/(18*TB)",
+        "$:window_exe=wallpaper64:capture_cursor=0:max_framerate=" +
+        rate +
+        ",hwdownload,format=bgra,setpts=N/(" +
+        rate +
+        "*TB)",
     ];
   }
   const p = spawn(
@@ -178,11 +184,11 @@ async function launch(item) {
       "-q:v",
       "5",
       "-threads",
-      "2",
+      "4",
       "-fps_mode",
-      "cfr",
-      "-r",
-      "18",
+      "passthrough",
+      "-enc_time_base",
+      "1:1000",
       "-f",
       "image2pipe",
       "pipe:1",
@@ -194,8 +200,7 @@ async function launch(item) {
   start = Date.now();
   lastFrame = 0;
   let buf = Buffer.alloc(0),
-    busy = false,
-    prev = 0;
+    busy = 0;
   p.stderr.on("data", (b) => console.error("Wallpaper:", String(b).slice(0, 240)));
   p.on("error", () => {
     if (proc === p) reason = "无法启动本地解码器";
@@ -208,10 +213,8 @@ async function launch(item) {
     while ((end = buf.indexOf(Buffer.from([255, 217]))) !== -1) {
       const frame = buf.subarray(0, end + 2);
       buf = buf.subarray(end + 2);
-      if (busy || !session?.object || Date.now() - prev < 42 || frame[0] !== 255 || frame[1] !== 216)
-        continue;
-      busy = true;
-      prev = Date.now();
+      if (busy >= 2 || !session?.object || frame[0] !== 255 || frame[1] !== 216) continue;
+      busy++;
       session.cdp
         .call("Runtime.callFunctionOn", {
           objectId: session.object,
@@ -223,7 +226,9 @@ async function launch(item) {
           if (proc === p && !r.exceptionDetails) lastFrame = Date.now();
         })
         .catch(() => {})
-        .finally(() => (busy = false));
+        .finally(() => {
+          busy--;
+        });
     }
   });
 }
@@ -270,7 +275,8 @@ export async function wallpaper(s, q) {
   }
   const id = q.mode === "follow" ? await current() : q.id;
   const item = items.find((i) => i.id === id);
-  if (q.mode === "off" || q.paused || !q.visible || !item || playing !== id) {
+  const rate = q.fps === 30 ? 30 : 60;
+  if (q.mode === "off" || q.paused || !q.visible || !item || playing !== id || rate !== frameLimit) {
     if (proc || owned) await stopWall();
     if (q.mode === "off" || q.paused) return;
     if (!item) {
@@ -298,7 +304,7 @@ export async function wallpaper(s, q) {
     await send(s, "select", id, item.title, item.preview, "正在载入");
     try {
       reason = "";
-      await launch(item);
+      await launch(item, rate);
       s.failed = null;
     } catch (e) {
       await stopWall();
