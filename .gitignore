@@ -1,0 +1,11 @@
+*.log
+*.ico
+*.lnk
+*.bak
+.runtime.json
+.tide-stop
+node_modules/
+*.mp4
+*.webm
+*.pkg
+*.zip
