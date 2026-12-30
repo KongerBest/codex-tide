@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "codex-tide-glass-v1";
   const POSTER_KEY = KEY + "-video-poster";
-  if (window.__cglLiquidGlass?.design === "tide-1.1") return;
+  if (window.__cglLiquidGlass?.version === "2.0.0") return;
   function videoFramePoster(source) {
     if (!source || source.readyState < 2 || !source.videoWidth) return "";
     try {
@@ -45,6 +45,12 @@
     toneMode: "auto",
     tone: "#71C4DB",
     enabled: true,
+    adaptive: true,
+    glow: true,
+    motion: true,
+    alpha: 82,
+    radius: 20,
+    frost: 15,
     depth: 34,
     blur: 3,
     opacity: 24,
@@ -66,6 +72,9 @@
     } catch {}
   }
   for (const [k, min, max] of [
+    ["alpha", 65, 94],
+    ["radius", 4, 30],
+    ["frost", 0, 32],
     ["depth", 0, 85],
     ["blur", 0, 12],
     ["opacity", 0, 55],
@@ -342,6 +351,49 @@ html.cgl-liquid [class~="group/tab"]:hover{background:var(--tide-pressed)!import
  }
 }
 `;
+  style.textContent += `
+/* One layer per project field, including the folder icon and input. */
+html.cgl-liquid [role=dialog] form:has(.divide-y.bg-primary-soft) :is(.border:has(>input.bg-transparent),.divide-y.bg-primary-soft) {
+ background:var(--tide-field)!important;
+}
+html.cgl-liquid [role=dialog] form:has(.divide-y.bg-primary-soft) .border > input.bg-transparent {
+ background:transparent!important;box-shadow:none!important;
+}
+html.cgl-liquid [role=dialog] form:has(.divide-y.bg-primary-soft) .border:has(>input.bg-transparent:focus):not([aria-invalid=true]):not(:has([aria-invalid=true])) {
+ outline:1px solid rgb(var(--tide-bright));outline-offset:1px;
+}
+html.cgl-liquid [role=dialog] form:has(.divide-y.bg-primary-soft) button[type=submit]:enabled {
+ background:rgb(var(--tide-bright))!important;color:rgb(var(--tide-ink))!important;
+}
+html.cgl-liquid [role=dialog] form:has(.divide-y.bg-primary-soft) button[type=submit]:enabled:hover {filter:brightness(1.1)}
+@media screen and (prefers-reduced-transparency:no-preference) {
+ html.cgl-liquid .thread-scroll-container [data-response-update-host] > [data-markdown-text-style="assistant-message"]:not(:empty){
+  background-color:rgba(var(--tide-ink,12,19,31),var(--t2-local,var(--t2-alpha,.82)));
+  backdrop-filter:blur(var(--t2-frost,15px));
+ }
+}
+@media screen {
+ html.cgl-liquid .thread-scroll-container [data-response-update-host] > [data-markdown-text-style="assistant-message"]:not(:empty){
+  border-radius:min(7px,var(--t2-radius)) var(--t2-radius) var(--t2-radius) var(--t2-radius);
+ }
+ html.cgl-liquid :is(.bg-user-message,article[data-message-author-role=user]){border-radius:var(--t2-radius)!important}
+}
+@media (prefers-reduced-motion:no-preference) {
+ html.cgl-liquid[data-tide-glow] [data-cgl-lens]:hover::before {
+  background:radial-gradient(160px at var(--lens-x,50%) var(--lens-y,50%),#ffffffda,transparent),conic-gradient(from var(--lens-angle,130deg),#fff1,#fff5,#fff1,#fff4,#fff1);
+  opacity:.85;
+ }
+ html.cgl-liquid[data-tide-motion] :is([data-cgl-lens],.sidebar-item,[role=menuitem],[role=option],.bg-user-message,[data-markdown-text-style="assistant-message"],[role=dialog],[role=menu],.bg-surface-elevated-secondary:has(>[data-mention-list-scroll-area])){
+  transition:background-color .28s ease,box-shadow .22s ease,border-color .22s ease,border-radius .24s ease,opacity .18s ease,translate .22s cubic-bezier(.2,.7,.2,1);
+ }
+ @starting-style {
+  html.cgl-liquid[data-tide-motion] :is([role=dialog],[role=menu],.bg-surface-elevated-secondary:has(>[data-mention-list-scroll-area]),[data-markdown-text-style="assistant-message"],.bg-user-message){
+   opacity:0;translate:0 5px;
+  }
+  html.cgl-liquid[data-tide-motion] aside.app-shell-left-panel[data-cgl-lens]{opacity:0;translate:-6px 0}
+ }
+}
+`;
   document.head.append(style);
   const background = document.createElement("div");
   background.id = "cgl-liquid-background";
@@ -420,81 +472,265 @@ html.cgl-liquid [class~="group/tab"]:hover{background:var(--tide-pressed)!import
   });
   const shadow = host.attachShadow({ mode: "open" });
   shadow.innerHTML = `<style>
-    :host { font: 14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif; color:#eef4ff; color-scheme:dark; }
-    * { box-sizing:border-box; } button, input { font:inherit; }
-    button { border:1px solid #ffffff30; border-radius:14px; padding:9px 14px; cursor:pointer;
-      background:#d7e4ff15; color:#eff4ff; } button:hover { background:#d7e4ff28; }
-    button:focus-visible,input:focus-visible { outline:2px solid #a9dfff; outline-offset:3px; }
-    #toggle { border-radius:999px;padding:11px 20px; }
-    #panel { width:min(350px,calc(100vw - 36px)); max-height:calc(100vh - 110px); overflow:auto;
-      margin-bottom:12px; padding:24px; border-radius:32px;
-      background:rgba(15,34,48,var(--cgl-opacity,0)); }
-    .cgl-lens { position:relative;
-      background:rgba(15,34,48,var(--cgl-opacity,0));
-      border:1px solid #ffffff40;box-shadow:inset 0 1px 1px #ffffffa0,inset 0 -1px 1px #ffffff60,0 12px 44px #0a233438; }
-    .cgl-lens::before { content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;
-      background:conic-gradient(from var(--lens-angle,130deg),#fff0,#fff 10%,#fff0 30%,#fff0 46%,#ffffffb0 60%,#fff0 78%);
-      mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude; }
-    .cgl-lens::after { content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-      background:none; }
-    #panel { transform-origin:90% 100%;animation:materialize .5s cubic-bezier(.16,1.35,.4,1); }
-    @keyframes materialize { from {opacity:0;transform:scale(.9) translateY(18px)} to {opacity:1;transform:scale(1) translateY(0)} }
-    button { transition:background .18s,transform .45s cubic-bezier(.16,1.5,.4,1); }
-    button:active { transform:scale(.95); }
-    @media(prefers-reduced-motion:reduce) { #panel{animation:none}button{transition:none} }
-    @media(prefers-reduced-transparency:reduce) { .cgl-lens{background:#203e50fa;backdrop-filter:none!important} }
-    [hidden] { display:none !important; } h2 { font-size:19px; margin:0; letter-spacing:.03em; }
-    .hint { color:#b0c1dd; font-size:12px; margin:5px 0 18px; }
-    .row { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:16px 0 6px; }
-    input[type=range] { width:100%; accent-color:#a9dfff; } input[type=checkbox] { accent-color:#a9dfff; }
-    #file { width:100%; font-size:12px; margin:10px 0; }
-    #status { color:#b9cde7; font-size:12px; overflow-wrap:anywhere; min-height:38px; }
-    .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:15px; }
-    output { color:#b6e0ff; } .top { display:flex; justify-content:space-between; align-items:center; }
-
-    #panel,#toggle{border:1px solid #cdeaff24;box-shadow:inset 0 1px 0 #dfedff19,0 12px 46px #03091942;background:rgba(var(--tide-panel,21,36,59),.96)}
-    #panel{border-radius:23px;padding:22px;animation-duration:.2s}
-    #toggle{background:rgba(var(--tide-panel,27,44,68),.88);font-size:12px;padding:7px 13px;color:#c0d7ea}
-    #toggle:hover{background:#314860;color:white}
-    .cgl-lens::before{opacity:.16}button{border-radius:11px;border-color:#def1ff19;font-size:13px}
-    #close{padding:2px 10px;font-size:17px}
-    input[type=range]{height:5px;margin:7px 0;accent-color:#90d3e3}
-    h2{font-weight:550;letter-spacing:.12em}
-    @media(max-width:850px){#toggle{width:30px;padding:5px;overflow:hidden;white-space:nowrap;text-align:left;text-indent:3px}}
-    select,#toneHex{color:#edf4ff;background:#08142766;border:1px solid #ddeeff2b;padding:5px 9px;font:inherit;border-radius:10px}
-    option{color:white;background:#1a293e}
-    .tide-color-row,#swatches{display:flex;gap:10px;align-items:center;margin:10px 1px}
-    #toneColor{width:38px;height:32px;cursor:pointer;background:transparent;border:none;padding:0}
-    #toneColor::-webkit-color-swatch{border:1px solid #fff4;border-radius:7px}
-    #toneHex{font:14px Consolas,monospace;width:96px}
-    #toneInfo,output{color:rgb(var(--tide-bright,180,218,239))}
-    #swatches button{width:25px;height:25px;padding:0;border-radius:50%}
-    #swatches button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
-    #panel input[type=range],#panel input[type=checkbox]{accent-color:rgb(var(--tide-bright,164,216,230))}
-    #panel select:focus-visible{outline:2px solid rgb(var(--tide-bright,164,216,230))}
-
-  </style>
-  <section id="panel" hidden aria-label="液态玻璃设置">
-    <div class="top"><h2>潮汐</h2><button id="close" aria-label="关闭设置">×</button></div>
-    <p class="hint">调高聊天区遮光，文字会更清楚。</p>
-    <label class="row">启用玻璃外观<input id="enabled" type="checkbox"></label>
-    <div id="toneControls"><div class="row"><label for="toneMode">主题色</label><select id="toneMode"><option value="auto">从背景取色</option><option value="manual">自定义</option></select></div><div class="tide-color-row"><input type="color" aria-label="选择主题色" id="toneColor"><input id="toneHex" aria-label="主题色十六进制值" maxlength="7" spellcheck="false"><small id="toneInfo">自动</small></div><div id="swatches"></div></div><label class="row" for="depth">聊天区遮光<output id="depth-value"></output></label><input id="depth" type="range" min="0" max="85"><label class="row" for="refraction">透镜折射<output id="refraction-value"></output></label>
-    <input id="refraction" type="range" min="0" max="45">
-    <label class="row" for="blur">玻璃柔化<output id="blur-value"></output></label>
-    <input id="blur" type="range" min="0" max="12" step="0.2">
-    <label class="row" for="opacity">玻璃染色<output id="opacity-value"></output></label>
-    <input id="opacity" type="range" min="0" max="55">
-    <label class="row" for="shade">背景压暗<output id="shade-value"></output></label>
-    <input id="shade" type="range" min="0" max="65">
-    <label class="row" for="file">本地视频背景</label>
-    <input id="file" type="file" accept="video/mp4,.mp4,video/webm,.webm">
-    <div id="status" role="status">当前背景 · 潮汐</div>
-    <div class="actions"><button id="pause">暂停视频</button><button id="remove">移除视频</button><button id="reset">重置外观</button></div>
-    <p class="hint" style="margin-bottom:0">视频静音循环，仅保存在此应用本地。后台自动暂停。</p>
-  </section>
-  <button id="toggle" aria-expanded="false">◌　外观</button>`;
+ :host{font:13px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;color:#f5f8ff;color-scheme:dark;--light:rgb(var(--tide-bright,180,218,239));--line:#f7fbff20;--wash:#f7fbff0c}
+ *{box-sizing:border-box}
+ [hidden]{display:none!important}
+ button,input,select{font:inherit;color:inherit;min-width:0}
+ button,select,#toneHex{border:1px solid var(--line);border-radius:11px;background:var(--wash);padding:6px 11px;cursor:pointer}
+ option{background:#1c2531}
+ button:hover,select:hover{background-color:#ffffff18}
+ :focus-visible{outline:2px solid var(--light);outline-offset:2px}
+ .top,.row,.actions,.tide-color-row,#swatches,#tabs{display:flex;align-items:center;gap:8px}
+ .top,.row{justify-content:space-between}
+ .row{margin:12px 0 5px}
+ .actions{flex-wrap:wrap;margin:12px 0}
+ .hint,#status,#toneInfo,output,small{font-size:12px;color:var(--light);overflow-wrap:anywhere}
+ output{font-variant-numeric:tabular-nums}
+ #toggle,#panel{position:relative;isolation:isolate;box-shadow:inset 0 1px #ffffff16,0 14px 44px #02071544;background:rgba(var(--tide-ink,13,25,41),.93);border:1px solid var(--line)}
+ #toggle{border-radius:40px;display:block;margin-left:auto}
+ #panel{margin-bottom:10px;width:min(394px,calc(100vw - 36px));max-height:calc(100dvh - 84px);border-radius:24px;display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(145deg,rgba(var(--tide-seed,125,200,245),.13),transparent 48%),rgba(var(--tide-ink,13,25,41),.96)}
+ .bar{padding:16px 18px 12px}
+ h2{margin:0;font-size:20px;font-weight:600;letter-spacing:.02em}
+ h2 small{font-size:11px;letter-spacing:.12em;margin-left:6px}
+ #close{font-size:20px;line-height:1;padding:4px 8px;border-radius:50%}
+ #tabs{margin-top:15px;background:#0003;border-radius:13px;padding:4px;gap:2px}
+ #tabs button{flex:1;background:transparent;border:0;color:var(--light)}
+ #tabs [aria-pressed=true]{background:rgba(var(--tide-bright),.15);box-shadow:inset 0 1px #ffffff21;color:white}
+ .page{padding:0 19px 17px;overflow:auto;scrollbar-width:thin;scrollbar-color:#ffffff38 transparent;overscroll-behavior:contain;min-height:0}
+ #sample{position:relative;isolation:isolate;display:flex;flex-direction:column;gap:8px;border-radius:17px;padding:16px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line);background:radial-gradient(ellipse at 12% 96%,var(--light),transparent 45%),radial-gradient(ellipse at 85% 10%,var(--tide-accent),transparent 63%),#111826}
+ #sample:before{content:"";position:absolute;inset:-70% -10% 12% -20%;border-radius:50%;border-bottom:2px solid #ffffff70;box-shadow:0 9px 25px #ffffff26;transform:rotate(-18deg);z-index:-1}
+ #sample span{width:fit-content;max-width:100%;padding:7px 12px;border-radius:var(--t2-radius);box-shadow:inset 0 0 0 1px var(--line);background:rgba(var(--tide-ink),var(--t2-alpha));backdrop-filter:blur(var(--t2-frost))}
+ #sample span:first-child{align-self:flex-end;background:rgba(var(--tide-bubble),.85)}
+ #presets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0 16px}
+ #presets button{padding:4px 4px 6px;font-size:12px;border-radius:13px}
+ #presets i{display:block;height:37px;border-radius:9px;margin-bottom:4px;background:linear-gradient(145deg,transparent 40%,#fff6 42%,transparent 48%),radial-gradient(ellipse at 85% 10%,var(--sky),transparent 76%),linear-gradient(45deg,var(--sea),#101728)}
+ #presets [aria-pressed=true]{border-color:var(--light);background:#ffffff18}
+ input[type=checkbox]{appearance:none;width:33px;height:20px;border-radius:20px;background:#ffffff2b;margin:0;cursor:pointer;padding:3px}
+ input[type=checkbox]:before{display:block;content:"";width:14px;height:14px;background:white;border-radius:50%}
+ input:checked{background:var(--light)}
+ input:checked:before{transform:translateX(13px);background:rgb(var(--tide-ink,16,25,45))}
+ input[type=range]{width:100%;height:6px;margin:7px 0 9px;cursor:pointer;accent-color:var(--light)}
+ #toneHex{font:14px Consolas,monospace;width:104px;cursor:text}
+ #toneColor{height:35px;width:44px;border:0;background:transparent;cursor:pointer;padding:0}
+ #toneColor::-webkit-color-swatch{border:1px solid var(--line);border-radius:9px}
+ #swatches{padding:7px 2px}
+ #swatches button{width:24px;height:24px;border-radius:50%}
+ #swatches button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
+ #file{width:100%;margin:7px 0;font-size:12px}
+ footer{display:flex;align-items:center;justify-content:space-between;padding:11px 18px;border-top:1px solid var(--line)}
+ footer button{font-size:12px}
+ @media(prefers-reduced-motion:no-preference){
+ :host([data-motion]) :is(button,input[type=checkbox],input:before,#sample span){transition:background-color .2s,transform .2s,border-color .2s,border-radius .2s}
+ :host([data-motion]) :is(.page,#panel){animation:rise .22s ease-out}
+ @keyframes rise{from{opacity:0;translate:0 5px}}
+ :host([data-glow]) #panel::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;background:radial-gradient(150px at var(--lens-x,50%) var(--lens-y,0%),#fff9,transparent);mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);mask-composite:exclude}
+ }
+ @media(max-height:500px){.bar{padding:8px 14px}#tabs{margin-top:5px}footer{padding:5px 14px}}
+</style>
+<section id="panel" hidden aria-label="潮汐外观设置">
+ <div class="bar">
+  <div class="top"><h2>潮汐 <small>TIDE 2.0</small></h2><div class="top"><input type="checkbox" id="enabled" aria-label="启用主题"><button id="close" aria-label="关闭设置">×</button></div></div>
+  <nav id="tabs" aria-label="外观分区"><button aria-controls="looks" aria-pressed="true">主题</button><button aria-controls="glass" aria-pressed="false">玻璃</button><button aria-controls="wall" aria-pressed="false">壁纸</button></nav>
+ </div>
+ <div id="looks" class="page">
+  <div id="sample" aria-label="气泡预览"><span>今晚去看海吗？</span><span>好，在灯塔下见。</span></div>
+  <div class="row"><b>风格预设</b><small id="current"></small></div>
+  <div id="presets"></div>
+  <div id="toneControls">
+   <div class="row"><label for="toneMode">主题色</label><select id="toneMode"><option value="auto">从背景取色</option><option value="manual">自定义</option></select></div>
+   <div class="tide-color-row"><input type="color" aria-label="选择主题色" id="toneColor"><input id="toneHex" aria-label="主题色十六进制值" maxlength="7" spellcheck="false"><small id="toneInfo"></small></div><div id="swatches"></div>
+  </div>
+ </div>
+ <div id="glass" class="page" hidden>
+  <label class="row">根据壁纸亮度调节气泡<input type="checkbox" id="adaptive"></label>
+  <label class="row">鼠标跟随高光<input type="checkbox" id="glow"></label>
+  <label class="row">界面过渡动画<input type="checkbox" id="motion"></label>
+  <div class="hint" id="motionHint" hidden>系统已开启减少动态效果，跟随高光和动画已暂停。</div>
+  <div id="glassSliders"></div>
+ </div>
+ <div id="wall" class="page" hidden>
+  <div id="wallSliders"></div>
+  <label class="row" for="file">本地视频背景</label>
+  <input id="file" type="file" accept="video/mp4,.mp4,video/webm,.webm">
+  <div id="status" role="status">当前背景 · 潮汐</div>
+  <div class="actions"><button id="pause">暂停视频</button><button id="remove">移除视频</button></div>
+  <div class="hint">视频保存在本机，静音循环，后台自动暂停。</div>
+ </div>
+ <footer><small id="liveAlpha" aria-live="off"></small><button id="reset">重置外观</button></footer>
+</section>
+<button id="toggle" aria-expanded="false" aria-controls="panel">◌　外观</button>`;
   document.body.append(host);
   const $ = (id) => shadow.getElementById(id);
+  const root = document.documentElement;
+  const sliders = {
+    alpha: ["气泡基础不透明度", 65, 94],
+    frost: ["气泡模糊", 0, 32, " px"],
+    radius: ["气泡圆角", 4, 30, " px"],
+    blur: ["侧栏柔化", 0, 12, " px", 0.2],
+    opacity: ["玻璃染色", 0, 55],
+    refraction: ["透镜折射", 0, 45, " px"],
+    depth: ["聊天区遮光", 0, 85],
+    shade: ["壁纸压暗", 0, 65],
+  };
+  for (const [id, [title, min, max, unit, step]] of Object.entries(sliders)) {
+    const holder = $(["depth", "shade"].includes(id) ? "wallSliders" : "glassSliders");
+    holder.insertAdjacentHTML(
+      "beforeend",
+      '<label class="row" for="' +
+        id +
+        '">' +
+        title +
+        '<output id="' +
+        id +
+        '-value"></output></label><input type="range" id="' +
+        id +
+        '" min="' +
+        min +
+        '" max="' +
+        max +
+        '" step="' +
+        (step || 1) +
+        '">',
+    );
+    $(id).oninput = () => {
+      settings[id] = Number($(id).value);
+      save();
+      paintGlass();
+    };
+  }
+  for (const tab of $("tabs").children)
+    tab.onclick = () => {
+      for (const button of $("tabs").children) {
+        button.setAttribute("aria-pressed", String(button === tab));
+        $(button.getAttribute("aria-controls")).hidden = button !== tab;
+      }
+    };
+  const presets = {
+    极光: ["#70DBC9", "#7763DE", 76, 18, 22, 3, 24, 15, 28, 5],
+    深海: ["#539FED", "#123670", 84, 22, 18, 5, 33, 12, 43, 12],
+    曜石: ["#ACB1BD", "#30333E", 89, 12, 10, 4, 42, 6, 50, 18],
+    冰川: ["#9CDDF5", "#3E8CA7", 73, 24, 26, 6, 17, 20, 25, 4],
+    樱花: ["#F19DB6", "#8E538F", 79, 19, 24, 4, 26, 13, 34, 8],
+  };
+  const keys = Object.keys(sliders);
+  for (const [name, [tone, sea, ...values]] of Object.entries(presets)) {
+    const b = document.createElement("button");
+    b.style.setProperty("--sky", tone);
+    b.style.setProperty("--sea", sea);
+    b.append(document.createElement("i"), name);
+    b.onclick = () => {
+      keys.forEach((k, i) => (settings[k] = values[i]));
+      settings.toneMode = "manual";
+      settings.tone = tone;
+      save();
+      syncTone();
+      paintGlass();
+    };
+    $("presets").append(b);
+  }
+  function indicate() {
+    let label = settings.toneMode === "auto" ? "跟随壁纸" : "自定义";
+    for (const b of $("presets").children) {
+      const [tone, , ...values] = presets[b.textContent];
+      const active =
+        settings.toneMode === "manual" &&
+        tone === settings.tone &&
+        keys.every((key, i) => settings[key] === values[i]);
+      b.setAttribute("aria-pressed", String(active));
+      if (active) label = b.textContent;
+    }
+    $("current").textContent = label;
+  }
+  const replySelector =
+    '.thread-scroll-container [data-response-update-host] > [data-markdown-text-style="assistant-message"]:not(:empty)';
+  const motionQuery = matchMedia("(prefers-reduced-motion:reduce)");
+  let lightMap,
+    pendingScroll,
+    tracked = new Set();
+  // Map the cropped wallpaper grid to visible replies. Use the brightest small
+  // patch, not the mean of the entire screen, to protect text over white details.
+  function refreshLight() {
+    const next = new Set();
+    const alpha = Math.max(0.65, settings.alpha / 100);
+    let maxAlpha = alpha;
+    if (settings.enabled && settings.adaptive && lightMap && !document.hidden) {
+      for (const el of document.querySelectorAll(replySelector)) {
+        const r = el.getBoundingClientRect();
+        if (!r.width || r.bottom <= 0 || r.top >= innerHeight) continue;
+        const left = Math.max(0, Math.floor((48 * r.left) / innerWidth)),
+          right = Math.min(48, Math.ceil((48 * r.right) / innerWidth));
+        const top = Math.max(0, Math.floor((27 * r.top) / innerHeight)),
+          bottom = Math.min(27, Math.ceil((27 * r.bottom) / innerHeight));
+        let light = 0;
+        for (let y = top; y < bottom; y++)
+          for (let x = left; x < right; x++) light = Math.max(light, lightMap[y * 48 + x]);
+        const local = Math.min(0.96, 0.67 + (alpha - 0.65) * 0.65 + 0.15 * light);
+        const value = local.toFixed(2);
+        if (el.style.getPropertyValue("--t2-local") !== value) el.style.setProperty("--t2-local", value);
+        next.add(el);
+        if (next.size === 1 || local > maxAlpha) maxAlpha = local;
+      }
+    }
+    for (const el of tracked) if (!next.has(el)) el.style.removeProperty("--t2-local");
+    tracked = next;
+    $("liveAlpha").textContent = !settings.enabled
+      ? "主题已暂停"
+      : (settings.adaptive ? "自适应 · " : "固定 · ") + "气泡 " + Math.round(maxAlpha * 100) + "%";
+    $("sample").style.setProperty("--t2-alpha", maxAlpha);
+  }
+  function scheduleLight() {
+    if (!settings.enabled || !settings.adaptive || pendingScroll) return;
+    pendingScroll = setTimeout(() => {
+      pendingScroll = 0;
+      refreshLight();
+    }, 120);
+  }
+  function paintGlass() {
+    for (const [key, [, , , unit]] of Object.entries(sliders)) {
+      $(key).value = settings[key];
+      $(key + "-value").textContent = settings[key] + (unit || "%");
+    }
+    for (const key of ["adaptive", "motion", "glow"]) $(key).checked = !!settings[key];
+    for (const key of ["motion", "glow"]) {
+      const on = !!settings[key] && !motionQuery.matches;
+      root.toggleAttribute("data-tide-" + key, on && settings.enabled);
+      host.toggleAttribute("data-" + key, on);
+    }
+    $("motionHint").hidden = !motionQuery.matches;
+    root.style.setProperty("--t2-radius", settings.radius + "px");
+    root.style.setProperty("--t2-alpha", settings.alpha / 100);
+    root.style.setProperty("--t2-frost", settings.frost + "px");
+    root.style.setProperty("--cgl-blur", settings.blur + "px");
+    root.style.setProperty("--cgl-opacity", settings.opacity / 100);
+    root.style.setProperty("--tide-depth", settings.depth / 100);
+    dimmer.style.opacity = settings.shade / 100;
+    if (optics) {
+      optics.reduced = motionQuery.matches || !settings.glow;
+      if (optics.reduced || !settings.enabled) for (const item of optics.items.values()) item.leave();
+      optics.set({ strength: settings.refraction, frost: settings.blur, active: settings.enabled });
+    }
+    indicate();
+    refreshLight();
+  }
+  for (const key of ["adaptive", "glow", "motion"])
+    $(key).onchange = () => {
+      settings[key] = $(key).checked;
+      save();
+      paintGlass();
+      if (key === "adaptive") syncTone();
+    };
+  motionQuery.addEventListener("change", paintGlass);
+  document.addEventListener("scroll", scheduleLight, true);
+  window.addEventListener("resize", scheduleLight);
+  function clearGlass() {
+    clearTimeout(pendingScroll);
+    window.removeEventListener("resize", scheduleLight);
+    document.removeEventListener("scroll", scheduleLight, true);
+    motionQuery.removeEventListener("change", paintGlass);
+    for (const el of tracked) el.style.removeProperty("--t2-local");
+    for (const key of ["motion", "glow"]) root.removeAttribute("data-tide-" + key);
+    for (const key of ["radius", "alpha", "frost"]) root.style.removeProperty("--t2-" + key);
+  }
   const updateColor = (color) => {
     $("toneColor").value = color;
     $("toneHex").value = color;
@@ -504,6 +740,10 @@ html.cgl-liquid [class~="group/tab"]:hover{background:var(--tide-pressed)!import
     video,
     "data:image/svg+xml," + encodeURIComponent(scenery),
     updateColor,
+    (grid) => {
+      lightMap = grid;
+      refreshLight();
+    },
   );
   function syncTone() {
     const auto = settings.toneMode !== "manual";
@@ -511,7 +751,8 @@ html.cgl-liquid [class~="group/tab"]:hover{background:var(--tide-pressed)!import
     $("toneHex").readOnly = auto;
     $("toneInfo").textContent = auto ? "自动取色" : "HEX";
     $("swatches").hidden = auto;
-    adaptivePalette.configure(settings.toneMode, settings.tone);
+    adaptivePalette.configure(settings.toneMode, settings.tone, settings.adaptive && settings.enabled);
+    indicate();
     updateColor(adaptivePalette.last);
   }
   function custom(color) {
@@ -577,18 +818,9 @@ html.cgl-liquid [class~="group/tab"]:hover{background:var(--tide-pressed)!import
   function apply() {
     syncTone();
     document.documentElement.classList.toggle("cgl-liquid", !!settings.enabled);
-    document.documentElement.style.setProperty("--cgl-blur", settings.blur + "px");
-    document.documentElement.style.setProperty("--cgl-opacity", settings.opacity / 100);
-    document.documentElement.style.setProperty("--tide-depth", settings.depth / 100);
     background.hidden = !settings.enabled;
-    dimmer.style.opacity = settings.shade / 100;
     $("enabled").checked = !!settings.enabled;
-    for (const key of ["depth", "blur", "opacity", "shade", "refraction"]) {
-      $(key).value = settings[key];
-      $(key + "-value").textContent =
-        settings[key] + (["blur", "refraction"].includes(key) ? " px" : "%");
-    }
-    optics?.set({ strength: settings.refraction, frost: settings.blur, active: settings.enabled });
+    paintGlass();
     playback();
   }
   function openDB() {
@@ -691,12 +923,6 @@ html.cgl-liquid [class~="group/tab"]:hover{background:var(--tide-pressed)!import
     save();
     apply();
   };
-  for (const key of ["depth", "blur", "opacity", "shade", "refraction"])
-    $(key).oninput = () => {
-      settings[key] = Number($(key).value);
-      save();
-      apply();
-    };
   $("pause").onclick = () => {
     settings.paused = !settings.paused;
     save();
@@ -745,6 +971,7 @@ html.cgl-liquid [class~="group/tab"]:hover{background:var(--tide-pressed)!import
   // Decorate complete assistant turns without reading or sending chat content.
   function markTurns() {
     optics?.prune();
+    scheduleLight();
     for (const el of document.querySelectorAll(
       'aside.app-shell-left-panel,.composer-surface-chrome,[class*="ComposerLayoutRoot-"]',
     ))
@@ -766,14 +993,16 @@ html.cgl-liquid [class~="group/tab"]:hover{background:var(--tide-pressed)!import
   optics?.attach($("panel"));
   optics?.attach($("toggle"));
   window.__cglLiquidGlass = {
+    // Keep the session identifier recognized by an already-running 1.1 bridge.
     design: "tide-1.1",
-    version: "1.1.2",
+    version: "2.0.0",
     dispose() {
       cacheVideoPoster();
       disposed = true;
       generation++;
       observer.disconnect();
       clearTimeout(timer);
+      clearGlass();
       adaptivePalette?.dispose();
       for (const event of ["loadeddata", "seeked", "pause"])
         video.removeEventListener(event, cacheVideoPoster);
@@ -949,7 +1178,7 @@ html.cgl-liquid [class~="group/tab"]:hover{background:var(--tide-pressed)!import
 #we .top{margin-bottom:8px;font-size:13px}
 #panel{scrollbar-width:thin;scrollbar-color:#61778f transparent}
 </style><div id="we"><div class="top"><b>Wallpaper Engine</b><button id="wePause">暂停</button></div><nav><button data-mode="follow">跟随桌面</button><button data-mode="pick">手动选择</button><button data-mode="off">原背景</button></nav><label class="row" for="wallRate">帧率上限<select id="wallRate"><option value="60">60 FPS</option><option value="30">30 FPS</option></select></label><div id="weNote" role="status"></div><div id="weGallery" hidden></div><label class="row" for="weBlur">壁纸柔化<output id="weBlurVal"></output></label><input id="weBlur" type="range" min="0" max="20"></div>`;
-  el("toneControls").after(box);
+  el("wall").prepend(box);
   const key = "tide-we-v1";
   let state = { mode: "off", id: "", paused: false, blur: 2, fps: 60 },
     list = [],

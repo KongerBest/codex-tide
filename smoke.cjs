@@ -44,13 +44,17 @@ const { chromium } = require("playwright"),
           panel: root.getPropertyValue("--tide-panel").replaceAll(" ", ""),
           bright: root.getPropertyValue("--tide-bright").replaceAll(" ", ""),
           input: bg(".unified-search-surface input"),
-          surfaces: [".command-menu-dialog", ".bg-surface-elevated-secondary", ".sticky", "aside"].map(bg),
+          surfaces: [".command-menu-dialog", ".bg-surface-elevated-secondary", ".sticky", "aside"].map(
+            bg,
+          ),
           fields: [".controlSurface-test", ".rounded-2xl", '[class~="group/tab"]'].map(bg),
         };
       });
       assert.equal(colors.input, "rgba(0, 0, 0, 0)");
-      for (const value of colors.surfaces) assert.ok(value.replaceAll(" ", "").startsWith("rgba(" + colors.panel + ","), value);
-      for (const value of colors.fields) assert.ok(value.replaceAll(" ", "").startsWith("rgba(" + colors.bright + ","), value);
+      for (const value of colors.surfaces)
+        assert.ok(value.replaceAll(" ", "").startsWith("rgba(" + colors.panel + ","), value);
+      for (const value of colors.fields)
+        assert.ok(value.replaceAll(" ", "").startsWith("rgba(" + colors.bright + ","), value);
       return colors.panel;
     };
     const autoPanel = await checkTint();
@@ -61,10 +65,14 @@ const { chromium } = require("playwright"),
         const rgb = (str) => str.match(/[\d.]+/g).map(Number);
         const [r, g, b, a] = rgb(style.backgroundColor);
         // Composite against a white wallpaper, the brightest possible backdrop.
-        const luminance = (channels) => channels.reduce((sum, value, i) => {
-          const x = value / 255;
-          return sum + [0.2126, 0.7152, 0.0722][i] * (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
-        }, 0);
+        const luminance = (channels) =>
+          channels.reduce((sum, value, i) => {
+            const x = value / 255;
+            return (
+              sum +
+              [0.2126, 0.7152, 0.0722][i] * (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
+            );
+          }, 0);
         const white = [r, g, b].map((v) => v * a + 255 * (1 - a));
         return {
           contrast: (luminance(rgb(style.color)) + 0.05) / (luminance(white) + 0.05),
@@ -84,6 +92,7 @@ const { chromium } = require("playwright"),
     await page.locator("#toneHex").press("Enter");
     assert.equal(await page.locator("#toneHex").inputValue(), "#CC3355");
     await checkReply();
+    await page.waitForTimeout(450);
     assert.notEqual(await bg(), beforeColor);
     assert.notEqual(await checkTint(), autoPanel);
     await page.locator("#palette-test").evaluate((el) => el.remove());
@@ -100,6 +109,80 @@ const { chromium } = require("playwright"),
     assert.equal(await page.locator("#toneHex").inputValue(), autoColor);
     console.log("Auto/custom, presets and persistence passed", autoColor);
 
+    if (process.argv.includes("--snapshot")) {
+      await page.waitForTimeout(450);
+      await page.screenshot({ path: "appearance.png" });
+    }
+    await page.mouse.move(70, 180);
+    await page.waitForTimeout(90);
+    const lensX = () =>
+      page.locator("aside.app-shell-left-panel").evaluate((el) => el.style.getPropertyValue("--lens-x"));
+    assert.ok(await lensX());
+    const preset = page.locator("#presets button");
+    assert.equal(await preset.count(), 5);
+    for (const [i, radius] of [22, 18, 10, 26, 24].entries()) {
+      await preset.nth(i).click();
+      assert.equal(await preset.nth(i).getAttribute("aria-pressed"), "true");
+      assert.equal(await page.locator("#radius").inputValue(), String(radius));
+    }
+    const sampleLight = async (color) => {
+      await page.evaluate(async (color) => {
+        const bg = document.querySelector("#cgl-liquid-background");
+        const img = bg.querySelector("img") || new Image();
+        const canvas = document.createElement("canvas");
+        const c = canvas.getContext("2d");
+        c.fillStyle = color;
+        c.fillRect(0, 0, canvas.width, canvas.height);
+        img.src = canvas.toDataURL();
+        await img.decode();
+        bg.prepend(img);
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, color);
+      await page.waitForTimeout(400);
+      return reply.evaluate((el) => Number(getComputedStyle(el).getPropertyValue("--t2-local")));
+    };
+    const dark = await sampleLight("black"),
+      bright = await sampleLight("white");
+    console.log("Adaptive opacity", dark, bright);
+    assert.ok(bright > dark && dark >= 0.72);
+    assert.equal(await page.locator("#toneHex").inputValue(), "#F19DB6");
+    await page.locator('[aria-controls="glass"]').click();
+    await page.locator("#adaptive").uncheck();
+    assert.equal(await sampleLight("black"), 0);
+    await page.locator("#radius").fill("16");
+    await page.locator("#motion").uncheck();
+    assert.equal(await page.locator("html").getAttribute("data-tide-motion"), null);
+    await page.locator("#glow").uncheck();
+    assert.equal(await page.locator("html").getAttribute("data-tide-glow"), null);
+    await page.mouse.move(70, 180);
+    await page.waitForTimeout(90);
+    assert.equal(await lensX(), "");
+    await page.locator('[aria-controls="wall"]').click();
+    assert.ok(await page.locator("#file").isVisible());
+    await page.evaluate(() => document.querySelector("#cgl-liquid-background img").remove());
+    await page.locator("#reset").click();
+    await page.locator('[aria-controls="looks"]').click();
+    assert.equal(await page.locator("#radius").inputValue(), "20");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.waitForTimeout(120);
+    assert.equal(await page.locator("html").getAttribute("data-tide-motion"), null);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.waitForTimeout(400);
+    const project = await page.evaluate(() => {
+      const dialog = document.createElement("section");
+      dialog.setAttribute("role", "dialog");
+      dialog.innerHTML =
+        '<form><div class="border"><input class="bg-transparent"></div><div class="divide-y bg-primary-soft"></div></form>';
+      document.body.append(dialog);
+      const colors = ["input", ".border", ".divide-y"].map(
+        (q) => getComputedStyle(dialog.querySelector(q)).backgroundColor,
+      );
+      dialog.remove();
+      return colors;
+    });
+    assert.equal(project[0], "rgba(0, 0, 0, 0)");
+    assert.notEqual(project[0], project[1]);
+    assert.equal(project[1], project[2]);
     await page.locator("#close").click();
     const checks = await page.evaluate(() => {
       const block = document.createElement("div");

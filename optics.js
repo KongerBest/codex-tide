@@ -4,7 +4,7 @@
  * This is a single-interface lens approximation, not Apple's native renderer.
  */
 (() => {
-  if (window.CGLGlassOptics?.version === "2.4.0") return;
+  if (window.CGLGlassOptics?.version === "2.5.0") return;
   const NS = "http://www.w3.org/2000/svg";
   let serial = 0;
   const svgNode = (tag, attrs = {}) => {
@@ -13,7 +13,7 @@
     return node;
   };
   window.CGLGlassOptics = class {
-    static version = "2.4.0";
+    static version = "2.5.0";
     constructor() {
       this.svg = svgNode("svg", { width: 0, height: 0, "aria-hidden": "true" });
       this.svg.style.cssText = "position:fixed;left:-9999px;pointer-events:none";
@@ -42,15 +42,24 @@
       this.resize.observe(el);
       s.move = (e) => {
         if (!this.active || this.reduced) return;
-        const r = el.getBoundingClientRect();
-        el.style.setProperty("--lens-x", (((e.clientX - r.left) / r.width) * 100).toFixed(1) + "%");
-        el.style.setProperty("--lens-y", (((e.clientY - r.top) / r.height) * 100).toFixed(1) + "%");
-        el.style.setProperty(
-          "--lens-angle",
-          (110 + ((e.clientX - r.left) / r.width) * 110).toFixed(1) + "deg",
-        );
+        s.x = e.clientX;
+        s.y = e.clientY;
+        if (s.glint) return;
+        s.glint = requestAnimationFrame(() => {
+          s.glint = 0;
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) return;
+          el.style.setProperty("--lens-x", (((s.x - r.left) / r.width) * 100).toFixed(1) + "%");
+          el.style.setProperty("--lens-y", (((s.y - r.top) / r.height) * 100).toFixed(1) + "%");
+          el.style.setProperty(
+            "--lens-angle",
+            (110 + ((s.x - r.left) / r.width) * 110).toFixed(1) + "deg",
+          );
+        });
       };
       s.leave = () => {
+        cancelAnimationFrame(s.glint);
+        s.glint = 0;
         el.style.removeProperty("--lens-x");
         el.style.removeProperty("--lens-y");
         el.style.removeProperty("--lens-angle");

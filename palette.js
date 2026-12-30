@@ -1,6 +1,6 @@
 /* Local wallpaper sampling. No screenshots, uploads, or network requests. */
 (() => {
-  if (window.CGLVideoPalette?.version === "1.1.0") return;
+  if (window.CGLVideoPalette?.version === "2.0.0") return;
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const rgbToHsl = (rgb) => {
     const [r, g, b] = rgb.map((x) => x / 255),
@@ -50,8 +50,9 @@
     "--tide-alt",
   ];
   window.CGLVideoPalette = class {
-    static version = "1.1.0";
-    constructor(video, fallback, onChange) {
+    static version = "2.0.0";
+    constructor(video, fallback, onChange, onLight) {
+      this.onLight = onLight;
       this.video = video;
       this.fallback = new Image();
       this.root = document.documentElement;
@@ -67,7 +68,8 @@
       document.addEventListener("visibilitychange", this.refresh);
       this.timer = setInterval(() => this.sample(false), 2200);
     }
-    configure(mode, color) {
+    configure(mode, color, adaptive) {
+      this.adaptive = adaptive;
       this.mode = mode === "manual" ? "manual" : "auto";
       if (this.mode === "manual") {
         this.paint(
@@ -76,11 +78,12 @@
             .match(/../g)
             .map((x) => parseInt(x, 16)),
         );
+        if (this.adaptive) this.sample(true);
       } else if (!this.sample(true)) this.paint(this.average || [89, 164, 202]);
     }
     sample(force) {
       if (
-        this.mode !== "auto" ||
+        (this.mode !== "auto" && !this.adaptive) ||
         !this.ctx ||
         (!force && (document.hidden || this.video.parentElement?.hidden))
       )
@@ -101,6 +104,13 @@
         this.ctx.drawImage(src, (width - sw) / 2, (height - sh) / 2, sw, sh, 0, 0, 48, 27);
         const data = this.ctx.getImageData(0, 0, 48, 27).data,
           bins = new Map();
+        if (this.adaptive) {
+          const grid = new Float32Array(48 * 27);
+          for (let i = 0; i < data.length; i += 4)
+            grid[i / 4] = (data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722) / 255;
+          this.onLight?.(grid);
+        }
+        if (this.mode !== "auto") return true;
         for (let i = 0; i < data.length; i += 4) {
           const rgb = [data[i], data[i + 1], data[i + 2]],
             [h, s, l] = rgbToHsl(rgb);
