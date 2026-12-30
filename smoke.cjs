@@ -181,6 +181,62 @@ const { chromium } = require("playwright"),
     assert.equal(await page.locator("html").getAttribute("data-tide-motion"), null);
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.waitForTimeout(400);
+    const fade = await page.evaluate(async () => {
+      const box = document.createElement("div");
+      box.className = "thread-scroll-container";
+      box.style.cssText = "position:fixed;top:0;left:0;height:360px;width:300px;overflow:auto;padding-top:32px";
+      box.innerHTML = '<div class="scrollColumn-test" style="height:900px"></div><div class="footer-test" style="position:sticky;bottom:0"><div class="ComposerLayoutRoot-test" style="height:80px"></div></div>';
+      document.body.append(box);
+      const col = box.firstElementChild;
+      const marks = [];
+      for (const y of [0, 140, 0]) {
+        box.scrollTop = y;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        marks.push([parseFloat(col.style.getPropertyValue("--tide-top")), getComputedStyle(col).maskImage]);
+      }
+      box.remove();
+      return marks;
+    });
+    for (const [i, expected] of [-32, 108, -32].entries()) {
+      assert.ok(Math.abs(fade[i][0] - expected) < 1);
+      assert.match(fade[i][1], /0\.88/);
+    }
+    const chrome = await page.evaluate(() => {
+      const frame = document.createElement("div");
+      frame.className = "shell-debug-panel-margins";
+      frame.setAttribute("data-app-shell-frame", "");
+      frame.style.cssText = "position:fixed;inset:0;--radius-xl-base:12px;background:white";
+      frame.innerHTML = `
+        <div class="h-(--app-shell-application-menu-height)" style="height:36px">
+          <button>Menu</button><button disabled>Forward</button>
+        </div>
+        <div data-app-shell-workspace-row style="display:flex;height:300px">
+          <aside class="app-shell-left-panel" data-cgl-lens style="width:120px"></aside>
+          <div data-app-shell-surface-backing style="border-radius:12px 0 0 12px"></div><main data-app-shell-main-surface style="flex:1;border-radius:12px 0 0 12px"></main>
+        </div>`;
+      document.body.append(frame);
+      const bar = frame.firstElementChild;
+      const bounds = (q) => {
+        const rect = frame.querySelector(q).getBoundingClientRect();
+        return [rect.top, rect.bottom];
+      };
+      const result = {
+        joints: ["aside", "[data-app-shell-surface-backing]", "main"].map(q =>
+          getComputedStyle(frame.querySelector(q)).borderRadius),
+        sidebar: bounds("aside"),
+        main: bounds("main"),
+        background: getComputedStyle(bar).backgroundColor,
+        label: getComputedStyle(bar.firstElementChild).color,
+        disabled: getComputedStyle(bar.lastElementChild).opacity,
+      };
+      frame.remove();
+      return result;
+    });
+    assert.deepEqual(chrome.sidebar, chrome.main);
+    assert.deepEqual(chrome.joints, ["0px 0px 0px 12px", "0px", "0px"]);
+    assert.ok(chrome.background.endsWith("0.81)"));
+    assert.equal(chrome.label, "rgb(245, 248, 252)");
+    assert.equal(chrome.disabled, "0.54");
     const pages = await page.evaluate(() => {
       const demo = document.createElement("main");
       demo.innerHTML = `

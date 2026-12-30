@@ -133,7 +133,7 @@ async function update() {
       } else {
         if (
           !(await s.cdp.evaluate(
-            'window.__cglLiquidGlass?.version === "2.0.1" && !!window.__cglLiquidGlass.wall',
+            'window.__cglLiquidGlass?.version === "2.0.2" && !!window.__cglLiquidGlass.wall',
           ))
         )
           await s.cdp.evaluate(source);

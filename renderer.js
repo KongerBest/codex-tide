@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "codex-tide-glass-v1";
   const POSTER_KEY = KEY + "-video-poster";
-  if (window.__cglLiquidGlass?.version === "2.0.1") return;
+  if (window.__cglLiquidGlass?.version === "2.0.2") return;
   function videoFramePoster(source) {
     if (!source || source.readyState < 2 || !source.videoWidth) return "";
     try {
@@ -443,6 +443,47 @@ html.cgl-liquid [class*="HomeComposer-"][data-composer-layout][data-cgl-lens] {
 @media(prefers-reduced-transparency:reduce){
  html.cgl-liquid [data-app-shell-inline-page-header]{background:rgb(var(--tide-ink))!important}
  html.cgl-liquid [class*="HomeComposer-"][data-composer-layout][data-cgl-lens]{backdrop-filter:none!important;background:rgb(var(--tide-panel))!important}
+}
+`;
+  style.textContent += `
+/* Tide window chrome. Preserve the app's drag region and native caption buttons. */
+html.cgl-liquid [data-app-shell-frame] > [class*="h-(--app-shell-application-menu-height)"] {
+ --color-text-tertiary:#f5f8fc;
+ --color-text-secondary:#f5f8fc;
+ background:linear-gradient(110deg,rgba(var(--tide-seed),.07),transparent 55%),rgba(var(--tide-ink),.81)!important;
+ backdrop-filter:blur(22px) saturate(120%);
+ box-shadow:inset 0 -1px rgba(var(--tide-bright),.18);
+}
+html.cgl-liquid [data-app-shell-frame] > [class*="h-(--app-shell-application-menu-height)"] button {
+ color:#f5f8fc!important;
+ --button-text-color:#f5f8fc;
+}
+html.cgl-liquid [data-app-shell-frame] > [class*="h-(--app-shell-application-menu-height)"] button:is(:disabled,[aria-disabled=true],[data-disabled]) {
+ opacity:.54!important;
+}
+html.cgl-liquid [data-app-shell-frame] > [class*="h-(--app-shell-application-menu-height)"] button:not(:disabled,[aria-disabled=true],[data-disabled]):is(:hover,:focus-visible,[data-state=open]) {
+ background:var(--tide-pressed)!important;
+ box-shadow:inset 0 0 0 1px var(--tide-surface-line);
+}
+html.cgl-liquid [data-app-shell-workspace-row] aside.app-shell-left-panel[data-cgl-lens] {
+ margin-block:0;height:100%;border-radius:0 0 0 var(--radius-xl-base,12px);
+ --color-text-secondary:#eaf2fc;--color-text-tertiary:#c5d3e5;
+ background:linear-gradient(rgba(var(--tide-ink),.56) 0,rgba(var(--tide-ink),.47) var(--height-toolbar,46px),transparent 135px),radial-gradient(ellipse 75% 150% at var(--lens-x,14%) var(--lens-y,0%),rgba(var(--tide-seed),.085),transparent 92%),rgba(var(--tide-ink),var(--cgl-opacity,.24))!important;
+}
+html.cgl-liquid [data-app-shell-workspace-row] aside.app-shell-left-panel[data-cgl-lens]::before{inset:0}
+html.cgl-liquid .shell-debug-panel-margins div[data-app-shell-surface-backing][class*="backing-"].pointer-events-none.absolute.inset-y-0.end-0::before {
+ background:linear-gradient(rgba(var(--tide-ink),.55) 0,rgba(var(--tide-ink),.46) var(--height-toolbar,46px),transparent 135px),linear-gradient(110deg,#a5ceff06,transparent 35%,#c9afff04),rgba(var(--tide-ink),var(--tide-depth,.34))!important;
+}
+@media(prefers-reduced-transparency:reduce){
+ html.cgl-liquid [data-app-shell-frame] > [class*="h-(--app-shell-application-menu-height)"]{background:rgb(var(--tide-ink))!important;backdrop-filter:none}
+}
+`;
+  style.textContent += `
+html.cgl-liquid [data-app-shell-frame] :is(main[data-app-shell-main-surface],[data-app-shell-surface-backing]),
+html.cgl-liquid [data-app-shell-frame] [data-app-shell-surface-backing]::before,
+html.cgl-liquid [data-app-shell-frame] [data-app-shell-surface-backing]::after {
+ border-start-start-radius:0!important;
+ border-end-start-radius:0!important;
 }
 `;
   document.head.append(style);
@@ -1053,7 +1094,7 @@ html.cgl-liquid [class*="HomeComposer-"][data-composer-layout][data-cgl-lens] {
   window.__cglLiquidGlass = {
     // Keep the session identifier recognized by an already-running 1.1 bridge.
     design: "tide-1.1",
-    version: "2.0.1",
+    version: "2.0.2",
     dispose() {
       cacheVideoPoster();
       disposed = true;
@@ -1105,13 +1146,14 @@ html.cgl-liquid [class*="HomeComposer-"][data-composer-layout][data-cgl-lens] {
   if (!theme || !sheet || theme.tideFade) return;
   theme.tideFade = true;
   sheet.append(`
- html.cgl-liquid .thread-scroll-container > [data-tide-fade]{mask-image:linear-gradient(to bottom,#000 calc(var(--tide-edge) - 20px),transparent var(--tide-edge))!important}
+ html.cgl-liquid .thread-scroll-container > [data-tide-fade]{mask-image:linear-gradient(to bottom,transparent var(--tide-top),rgba(0,0,0,.12) calc(var(--tide-top) + 7px),rgba(0,0,0,.5) calc(var(--tide-top) + 16px),rgba(0,0,0,.88) calc(var(--tide-top) + 25px),#000 calc(var(--tide-top) + 32px),#000 calc(var(--tide-edge) - 20px),transparent var(--tide-edge))!important}
  html.cgl-liquid .shell-debug-panel-margins [class*="ComposerLayoutRoot-"][data-cgl-lens]{background-color:rgba(var(--tide-panel,23,37,59),calc(.62 + var(--cgl-opacity,.24)*.25))!important}
  `);
   let pairs = [];
   function clear(col) {
     col.removeAttribute("data-tide-fade");
     col.style.removeProperty("--tide-edge");
+    col.style.removeProperty("--tide-top");
   }
   function draw() {
     for (const [col, input] of pairs) {
@@ -1121,6 +1163,10 @@ html.cgl-liquid [class*="HomeComposer-"][data-composer-layout][data-cgl-lens] {
         clear(col);
         continue;
       }
+      // Fade only the scrolling message column. Keep the composer outside the mask.
+      const viewport = col.parentElement.getBoundingClientRect();
+      const top = ((viewport.top - a.top) * col.offsetHeight) / a.height;
+      col.style.setProperty("--tide-top", top.toFixed(2) + "px");
       const edge = (((b.top - a.top - 2) * col.offsetHeight) / a.height).toFixed(2) + "px";
       col.style.setProperty("--tide-edge", edge);
       col.setAttribute("data-tide-fade", "");
@@ -1153,8 +1199,9 @@ html.cgl-liquid [class*="HomeComposer-"][data-composer-layout][data-cgl-lens] {
     tick();
   }
   const obs = new MutationObserver(() => {
-    if (!pairs.length || pairs.some(([c, i]) => !c.isConnected || !i.isConnected)) sync();
-    else if (!document.hidden) tick();
+    // Cached threads can stay mounted while the new one is added.
+    sync();
+    if (!document.hidden) tick();
   });
   obs.observe(document.body, { childList: true, subtree: true });
   document.addEventListener("scroll", tick, true);
